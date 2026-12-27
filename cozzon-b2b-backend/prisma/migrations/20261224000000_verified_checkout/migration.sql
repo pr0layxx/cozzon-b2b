@@ -1,0 +1,22 @@
+CREATE TABLE `CheckoutIntent` (
+    `id` VARCHAR(191) NOT NULL,
+    `userId` VARCHAR(191) NOT NULL,
+    `key` VARCHAR(191) NOT NULL,
+    `fingerprint` VARCHAR(191) NOT NULL,
+    `snapshot` JSON NOT NULL,
+    `amount` INTEGER NOT NULL,
+    `currency` VARCHAR(191) NOT NULL,
+    `provider` VARCHAR(191) NOT NULL,
+    `providerOrder` VARCHAR(191) NULL,
+    `orderId` VARCHAR(191) NULL,
+    `status` VARCHAR(191) NOT NULL DEFAULT 'CREATING',
+    `expiresAt` DATETIME(3) NOT NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updatedAt` DATETIME(3) NOT NULL,
+    UNIQUE INDEX `CheckoutIntent_providerOrder_key`(`providerOrder`),
+    UNIQUE INDEX `CheckoutIntent_orderId_key`(`orderId`),
+    UNIQUE INDEX `CheckoutIntent_userId_key_key`(`userId`, `key`),
+    INDEX `CheckoutIntent_status_expiresAt_idx`(`status`, `expiresAt`),
+    INDEX `CheckoutIntent_provider_status_updatedAt_idx`(`provider`, `status`, `updatedAt`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
