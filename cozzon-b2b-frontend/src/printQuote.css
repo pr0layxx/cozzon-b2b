@@ -1,0 +1,359 @@
+dialog.printDialog {
+  width: min(690px, 98%);
+  max-height: 96dvh;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  background: var(--color-background);
+  box-shadow: 0 18px 60px var(--color-shadow);
+}
+.printDialog .inside {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(96dvh - 2px);
+  padding: 0 18px 15px;
+}
+.printDialog .modalhead {
+  flex: none;
+  border: 0;
+  padding: 15px 10px 0;
+  margin: 0;
+  background: inherit;
+}
+.printDialog h2 {
+  font-size: clamp(18px, 4.6vw, 30px);
+  font-weight: 700;
+}
+.printQuote {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+  gap: 0;
+  color: var(--color-text-primary);
+}
+.printQuote svg {
+  width: 18px;
+  height: 18px;
+}
+.printQuote .quoteIntro {
+  margin: 3px 10px 0;
+  color: var(--color-text-secondary);
+}
+.quoteSteps {
+  list-style: none;
+  margin: 23px 6% 25px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  font-size: 14px;
+}
+.quoteSteps li {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.quoteSteps li + li {
+  flex: 1;
+}
+.quoteSteps li + li::before {
+  content: '';
+  flex: 1;
+  height: 1px;
+  margin: 0 14px;
+  background: var(--color-text-secondary);
+}
+.quoteSteps li > span:first-child {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-right: 9px;
+  border-radius: 50%;
+  background: var(--color-border);
+}
+.quoteSteps .reached > span:first-child {
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+}
+.quoteSteps .longLabel {
+  margin-right: .25em;
+}
+.quoteBody {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1px;
+  min-height: 0;
+}
+.quoteDesign {
+  --thumb: 100px;
+  --space: 16px;
+  padding: 15px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  position: relative;
+}
+.quoteDesign + .quoteDesign {
+  margin-top: 18px;
+}
+.quoteDesignHead, .quoteTableTitle, .quoteFoot, .quoteSubtotal, .quoteColour {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.quoteDesignHead {
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: var(--space);
+}
+.quoteDesignHead h3 {
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+  margin: 0 auto 0 0;
+  padding: 8px 15px;
+  font: 600 15px var(--font-body);
+}
+.quoteDesignHead button, .quoteTableTitle button {
+  padding: 6px;
+  font-size: 13px;
+}
+.quoteArt {
+  position: absolute;
+  width: var(--thumb);
+  height: var(--thumb);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  font-size: 12px;
+  color: var(--color-primary);
+  background: var(--color-background);
+  border: 1px dashed var(--color-secondary);
+  cursor: pointer;
+}
+.quoteArt:focus-within {
+  outline: 2px solid var(--color-primary);
+}
+.quoteArt input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.quoteArt img, .quoteReview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: var(--color-background);
+}
+.quoteArt img + svg {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  background: var(--color-secondary);
+  color: var(--color-text-inverse);
+  border-radius: 50%;
+  padding: 6px;
+  width: 28px;
+  height: 28px;
+}
+.quoteSelectors {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: var(--space);
+}
+.quoteArt + .quoteProduct .quoteSelectors {
+  padding-left: calc(var(--thumb) + var(--space));
+  min-height: var(--thumb);
+  align-content: center;
+}
+.quoteProduct + .quoteProduct {
+  border-top: 1px solid var(--color-border);
+  padding-top: 16px;
+  margin-top: 16px;
+}
+.quoteProduct label, .quoteBody .stack label {
+  min-width: 0;
+}
+.quoteProduct > label {
+  margin-top: 10px;
+}
+.quoteTableTitle {
+  justify-content: space-between;
+  margin: 19px 0 8px;
+  font-weight: 700;
+}
+.quoteTable {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+}
+.quoteTable table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.quoteTable th, .quoteTable td {
+  padding: 6px;
+  text-align: center;
+}
+.quoteTable th, .quoteFoot {
+  background: var(--color-background);
+}
+.quoteTable th:first-child {
+  text-align: left;
+  padding-left: 14px;
+}
+.quoteTable td {
+  border-top: 1px solid var(--color-border);
+}
+.quoteTable td:last-child {
+  font-weight: 700;
+  color: var(--color-primary);
+  background: var(--color-background);
+}
+.quoteTable input {
+  min-width: 50px;
+  padding: 5px 2px;
+  text-align: center;
+  font-size: 14px;
+  appearance: textfield;
+}
+.quoteTable input::-webkit-inner-spin-button,
+.quoteTable input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.quoteColour { gap: 2px; }
+.quoteColour input {
+  text-align: left;
+  min-width: 85px;
+  padding-left: 6px;
+}
+.quoteColour button { padding: 3px; }
+.quoteAddColour, .quoteAdd {
+  border: 1px solid var(--color-primary);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  padding: 8px 14px;
+  font-weight: 600;
+}
+.quoteAddColour {
+  margin-top: 12px;
+  font-size: 14px;
+}
+.quoteAdd {
+  margin-top: 18px;
+  width: 100%;
+  min-height: 44px;
+  gap: 0;
+}
+.quoteAdd svg { margin-right: 10px; }
+.quoteAdd .longLabel { margin-left: .3em; }
+.quoteAdd.newDesign {
+  border-style: dashed;
+  margin-bottom: 6px;
+}
+.quoteAdd:hover, .quoteAddColour:hover {
+  background: var(--color-soft);
+}
+.quoteSubtotal {
+  justify-content: end;
+  margin-top: 8px;
+  font-size: 14px;
+}
+.printQuote b {
+  color: var(--color-primary);
+  font-size: 1.22em;
+}
+.quoteFoot {
+  padding: 16px 0 0;
+  margin-top: 17px;
+  justify-content: space-between;
+  border-top: 1px solid var(--color-border);
+}
+.quoteFoot b { margin-left: 4px; }
+.quoteFoot .primary {
+  min-height: 45px;
+  padding: 10px 18px;
+  gap: 0;
+}
+.quoteFoot .primary svg { margin-left: 11px; }
+.printQuote .warning { margin: 8px 0 0; padding: 8px; }
+.quoteBody .stack { margin: 0; padding: 8px; }
+.quoteReview:focus, .quoteSuccess:focus { outline: none; }
+.quoteReview section {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  padding: 14px;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+.quoteReview img {
+  float: right;
+  width: 55px;
+  height: 55px;
+}
+.quoteReview h3 { margin: 0 0 14px; }
+.quoteReview b { font-size: 14px; }
+.quoteReview p { margin: 4px 0 10px; }
+.quoteSuccess { text-align: center; padding: 15px; }
+.quoteSuccess > svg { color: var(--color-success); width: 44px; height: 44px; }
+@media (max-width: 620px) {
+  .printDialog .inside { padding: 0 10px 10px; }
+  .printDialog .modalhead { padding: 9px 1px 0; }
+  .printDialog .modalhead button { padding: 4px; }
+  .printDialog .modalhead h2 { font-size: clamp(17px, 5vw, 25px); }
+  .printQuote .quoteIntro, .printQuote .longLabel, .quoteTable tr > :last-child { display: none; }
+  .quoteSteps { margin: 10px 3% 15px; font-size: clamp(11px, 3.35vw, 15px); }
+  .quoteSteps li > span:first-child { width: 23px; height: 23px; margin-right: 6px; }
+  .quoteSteps li + li::before { margin: 0 7px; }
+  .quoteDesign { --thumb: clamp(56px,17vw,78px); --space: 10px; padding: 9px; }
+  .quoteDesignHead h3 { font-size: 13px; padding: 6px 10px; }
+  .quoteArt { font-size: 10px; text-align: center; line-height: 1.1; }
+  .quoteSelectors { grid-template-columns: 1.4fr 1fr; gap: 7px; }
+  .quoteSelectors label { font-size: 12px; gap: 4px; }
+  .quoteSelectors select { font-size: 13px; padding: 8px 3px; }
+  .quoteTableTitle { font-size: 14px; margin: 12px 0 6px; }
+  .quoteTable table, .quoteTable input { font-size: 12px; }
+  .quoteTable th, .quoteTable td { padding: 4px 2px; }
+  .quoteTable input { min-width: 36px; padding-block: 6px; }
+  .quoteColour input { min-width: 65px; }
+  .quoteTable th:first-child { padding-left: 7px; }
+  .quoteAddColour { padding: 6px 9px; font-size: 12px; margin-top: 9px; }
+  .quoteSubtotal { font-size: 13px; }
+  .quoteAdd, .quoteFoot { font-size: 14px; }
+  .quoteAdd { margin-top: 12px; min-height: 39px; }
+  .quoteFoot { margin-top: 10px; padding-top: 10px; }
+}
+.quoteArt small { font-size: 10px; }
+.quoteColour i {
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--color-border);
+  flex: none;
+  margin-left: 4px;
+}
+.quoteColour input { flex: 1; }
+.quoteSuccess .primary { margin-top: 14px; }
+.quoteBody .stack { display: grid; gap: 17px; }
+.printQuote .quoteFoot { flex: none; }
+.printQuote .quoteBody { flex: 0 1 auto; }
+.printDialog .quoteBody input:focus-visible,
+.printDialog .quoteBody select:focus-visible { outline: 1px solid var(--color-primary); }
+@media (min-width:621px) {
+  .quoteDesign { --thumb: 94px; --space: 13px; }
+  .quoteSelectors select { padding-block: 10px; }
+  .quoteSteps { margin: 17px 6% 20px; }
+  .quoteAdd { margin-top: 14px; }
+  .quoteSubtotal { margin-top: 4px; }
+  .quoteTableTitle { margin-top: 12px; }
+}
+@media (max-width:620px) {
+  .quoteArt { gap: 3px; }
+  .quoteArt small { font-size: 9px; }
+  .quoteColour i { width: 12px; height: 12px; margin-left: 0; }
+  .quoteColour input { min-width: 55px; }
+  .quoteSelectors select { margin-top: 2px; }
+  .quoteSubtotal { margin-top: 3px; }
+  .quoteBody .stack { padding: 3px; }
+}

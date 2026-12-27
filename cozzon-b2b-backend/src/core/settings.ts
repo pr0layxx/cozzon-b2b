@@ -7,6 +7,7 @@ export const settingsSchema=z.object({
  headlineAccent:z.string().max(55).default("Your brand."),
  heroText:z.string().max(160).default("Premium blank and custom apparel for businesses, teams and events."),
  heroPhoto:z.string().uuid().nullable().default(null),
+ printTypes:z.array(z.string().trim().min(1).max(80)).min(1).max(30).default(["DTF","Screen print","DTG","Sublimation"]),
  customServices:z.array(z.string().trim().min(1).max(80)).max(30)
   .refine(names=>new Set(names.map(n=>n.toLowerCase())).size===names.length,"Each custom service must have a unique name")
   .default(["Custom printing","Multiple designs and sizes"]),

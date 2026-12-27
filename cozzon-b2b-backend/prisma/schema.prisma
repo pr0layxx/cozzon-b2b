@@ -609,3 +609,29 @@ model InvoiceSequence {
   next Int @default(1)
 }
 
+model PrintQuote {
+  id          String   @id @default(uuid())
+  fingerprint String   @unique
+  name        String   @db.VarChar(100)
+  phone       String   @db.VarChar(30)
+  designs     Json
+  total       Int
+  status      String   @default("NEW")
+  notes       String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  artworks    PrintArtwork[]
+
+  @@index([status, createdAt])
+  @@index([createdAt])
+}
+
+model PrintArtwork {
+  id      String @id @default(uuid())
+  quoteId String
+  quote   PrintQuote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  mime    String
+  content Bytes @db.MediumBlob
+
+  @@index([quoteId])
+}

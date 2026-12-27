@@ -9,6 +9,7 @@ import {
   Search,
   ShoppingBag,
   PhoneCall,
+  Phone,
   Heart,
   Menu,
   X,
@@ -42,8 +43,13 @@ import {
 } from './data'
 import { currency, cheapest, range, size, colour, quote } from './pricing'
 import { Account, OrderHistory, Checkout, SignIn } from './workflows'
-import '@fontsource-variable/dm-sans'
+
+import '@fontsource-variable/inter/index.css'
+import '@fontsource-variable/manrope/index.css'
+import '../../cozzon-theme/theme.css'
+import '../../cozzon-theme/browser'
 import './style.css'
+import { PrintQuote } from './PrintQuote'
 
 const types = ['T-shirts', 'Polo shirts', 'Hoodies', 'Sweatshirts']
 const topic = (p: Row) =>
@@ -77,10 +83,12 @@ function Modal({
   close,
   children,
   wide,
+  print,
 }: {
   title: string
   close: () => void
   children: ReactNode
+  print?: boolean
   wide?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -97,7 +105,7 @@ function Modal({
     <dialog
       ref={ref}
       aria-label={title}
-      className={wide ? 'wide' : ''}
+      className={print ? 'printDialog' : wide ? 'wide' : ''}
       onCancel={(e) => {
         e.preventDefault()
         close()
@@ -126,15 +134,19 @@ function fabricWeight(attributes?: Row) {
     .trim()
   return value && Number(value) !== 0 ? 'GSM: ' + value : ''
 }
-function OrderCall({ phone, open, label = 'Call us', className = 'outline orderCall' }: any) {
+function dialNumber(phone?: string) {
   const number = String(phone || '').replace(/[^0-9+]/g, '')
+  return /^\+?\d{7,15}$/.test(number) ? number : ''
+}
+function OrderCall({ phone, open, label = 'Call us', icon: CallIcon = PhoneCall, className = 'outline orderCall' }: any) {
+  const number = dialNumber(phone)
   const content = (
     <>
-      <PhoneCall aria-hidden="true" />
+      <CallIcon aria-hidden="true" />
       {label}
     </>
   )
-  return /^\+?\d{7,15}$/.test(number) ? (
+  return number ? (
     <a className={className} href={'tel:' + number} title={phone}>
       {content}
     </a>
@@ -224,7 +236,7 @@ function Product({ p, initial, buy, call, prices, liked, toggleSaved }: any) {
         <div className="options">
           {colours(p).map((c) => (
             <button key={c} aria-pressed={c === chosen} onClick={() => choose(c)}>
-              <i style={{ background: palette[c.toLowerCase()] || '#bbb' }} />
+              <i style={{ background: palette[c.toLowerCase()] }} />
               {c}
             </button>
           ))}
@@ -719,31 +731,23 @@ function Shop() {
             </p>
           )}
         </section>
-        <section className="planning wrap" id="custom">
+        <section className="planning" id="custom" aria-labelledby="print-title">
+          <div className="printCopy">
+            <div className="printLabel">Bulk order service</div>
+            <h2 id="print-title">Custom Design Print for Bulk Orders</h2>
+            <p>
+              Get your designs printed on premium apparel with flexible quantity, colour and size options.
+            </p>
+          </div>
           <img
-            src={config.planningPhoto ? media(config.planningPhoto) : '/images/order-planning.png'}
-            alt="Planning a custom T-shirt with garment sketches, fabric swatches and woven neck labels"
+            src={config.planningPhoto ? media(config.planningPhoto) : '/images/bulk-print.jpg'}
+            alt="Custom apparel printing"
           />
-          <div>
-            <h2>Planning a custom order?</h2>
-            <p>Choose your garment, then call us to discuss colours, sizes and print locations.</p>
-            {config.customServices?.length > 0 && (
-              <label className="orderService">
-                Custom service
-                <select defaultValue="">
-                  <option value="">Choose a service</option>
-                  {config.customServices.map((name: string) => (
-                    <option key={name}>{name}</option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <div className="buttons">
-              <button className="primary" onClick={() => browse()}>
-                Select a product <ArrowRight />
-              </button>
-              <OrderCall phone={config.contactPhone} open={open} label="Order on call" />
-            </div>
+          <div className="buttons">
+            <button className="primary" aria-haspopup="dialog" onClick={() => open('bulkPrint')}>
+              <SlidersHorizontal aria-hidden="true" /> Get a Custom Quote
+            </button>
+            <OrderCall phone={config.contactPhone} open={open} label="Talk to Us" icon={Phone} />
           </div>
         </section>
         <section className="wrap proof" id="samples">
@@ -858,6 +862,7 @@ function Shop() {
                 login: 'Buyer sign in',
                 bag: 'Shopping bag',
                 sample: 'Order a sample',
+                bulkPrint: 'Get a Custom Print Quote',
                 phone: 'Order by phone',
                 orders: 'My orders',
                 checkout: 'Checkout',
@@ -867,8 +872,16 @@ function Shop() {
             )[panel]
           }
           close={close}
+          print={panel === 'bulkPrint'}
           wide={panel === 'product'}
         >
+          {panel === 'bulkPrint' && (
+            <PrintQuote
+              items={list}
+              methods={Array.from(new Set<string>([...(config.printTypes || ['DTF']), ...(config.customServices || [])]))}
+              close={close}
+            />
+          )}
           {panel === 'sample' && p && <SamplePicker item={p} buy={beginCheckout} call={orderCall} />}
           {panel === 'product' && !!p && (
             <Product

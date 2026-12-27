@@ -1,3 +1,4 @@
+import { PrintQuotesPage } from "./pages/PrintQuotes";
 import {useState,useEffect,type FormEvent,type ComponentType} from "react";
 import {LayoutDashboard,ChartColumn,ShoppingBag,Users,Wallet,FileText,Package,Layers,Tags,Warehouse,Paintbrush,Factory,Files,CalendarDays,Contact,ClipboardList,Images,MessagesSquare,PanelsTopLeft,Settings,Shield,History,ListChecks,Activity,Mail,UserCircle,Menu,X,LogOut,PanelLeft,RefreshCw,Eye,EyeOff,ArrowRight,LockKeyhole,ChevronRight,type LucideIcon} from "lucide-react";
 import {useApp} from "./context";
@@ -32,6 +33,7 @@ const groups:[string,Route[]][]=[
  ["artwork","Artwork approvals",Files,ArtworkPage,"customisations.manage"],
  ["production","Production",Factory,ProductionPage,"production.manage","customisations.manage"]]],
  ["Sales",[
+ ["print-quotes","Custom print quotes",Paintbrush,PrintQuotesPage,"crm.manage"],
  ["leads","Leads",Contact,LeadsPage,"crm.manage"],
  ["bookings","Bookings",CalendarDays,BookingsPage,"bookings.manage"]]],
  ["Website",[

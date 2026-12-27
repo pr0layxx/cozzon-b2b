@@ -23,6 +23,7 @@ import { guestCartRoutes } from "./modules/guest-cart.js";
 import { invoiceRoutes } from "./modules/invoices.js";
 import { feedbackRoutes,reportRoutes } from "./modules/reports.js";
 import { adminPanelRoutes } from "./modules/admin-panel.js";
+import { printQuoteRoutes } from "./modules/print-quotes.js";
 export async function buildApp(){
  const app=Fastify({logger:{level:env.LOG_LEVEL,redact:["req.headers.authorization","req.headers.cookie","res.headers.set-cookie","password","passwordHash","token","refreshToken","totpSecret"]},genReqId:()=>randomUUID(),bodyLimit:1024*1024,requestTimeout:30000,trustProxy:"127.0.0.1"});
  errors(app);
@@ -42,7 +43,7 @@ export async function buildApp(){
  app.get("/health/live",async()=>ok({status:"live",version:"0.3.0"}));
  app.get("/health/ready",async(_req,reply)=>{try{await db.$queryRaw`SELECT 1`;return ok({status:"ready"});}catch{return reply.code(503).send({success:false,error:{code:"NOT_READY",message:"Database unavailable"}});}});
  await app.register(authRoutes,{prefix:"/api/v1/auth"});
- for(const routes of [catalogRoutes,commerceRoutes,paymentRoutes,salesRoutes,adminRoutes,mediaRoutes,customRoutes,guestCartRoutes,invoiceRoutes,feedbackRoutes,reportRoutes,adminPanelRoutes])await app.register(routes,{prefix:"/api/v1"});
+ for(const routes of [printQuoteRoutes,catalogRoutes,commerceRoutes,paymentRoutes,salesRoutes,adminRoutes,mediaRoutes,customRoutes,guestCartRoutes,invoiceRoutes,feedbackRoutes,reportRoutes,adminPanelRoutes])await app.register(routes,{prefix:"/api/v1"});
  app.addHook("onClose",async()=>{await db.$disconnect();});
  return app;
 }

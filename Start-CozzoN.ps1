@@ -51,7 +51,7 @@ foreach ($ui in $panel,$shop) {
     if ((Test-Path $index) -and !(Test-Path "$ui/dist/assets/*.js")) {
         Run-Npm $ui @('run','build')
     } else {
-        Build-IfNeeded $ui 'dist/index.html' ($inputs + @('index.html','vite.config.ts','public'))
+        Build-IfNeeded $ui 'dist/index.html' ($inputs + @('../cozzon-theme','index.html','vite.config.ts','public'))
     }
 }
 $node = (Get-Command node.exe).Source

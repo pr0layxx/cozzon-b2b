@@ -1,3 +1,4 @@
+import { primaryColour } from '../../cozzon-theme/browser'
 import { useState, useEffect, useRef, type FormEvent, type ReactNode } from 'react'
 import {
   ArrowRight,
@@ -217,6 +218,7 @@ async function openGateway(data: Row, refresh: () => void) {
       let verifying = false
       const checkout = new (window as any).Razorpay({
         key: data.key,
+        theme: { color: primaryColour() },
         order_id: data.providerOrder,
         currency: data.currency,
         amount: data.amount,
