@@ -509,7 +509,8 @@ function Shop() {
         window.scrollTo(0, 0)
       }}
     >
-      {brandImage(config)}
+      <span className="fullBrand">{brandImage(config)}</span>
+      <img className="mobile" src="/images/icon.png" alt="" />
     </button>
   )
   const callButton = <OrderCall className="primary phoneOrder" phone={config.contactPhone} open={open} />
@@ -548,7 +549,7 @@ function Shop() {
       )}
       <header>
         <div className="wrap bar">
-          <button className="mobile" aria-label="Menu" onClick={() => toggle(!menu)}>
+          <button className="mobile" aria-label="Menu" aria-expanded={menu} onClick={() => toggle(!menu)}>
             {menu ? <X /> : <Menu />}
           </button>
           {brand}
@@ -573,7 +574,7 @@ function Shop() {
             <button className="heart" aria-label="Wishlist" onClick={() => browse('All', true)}>
               <Heart fill={saved.length ? 'currentColor' : 'none'} />
             </button>
-            <button aria-label="My account" onClick={() => account()}>
+            <button className="accountIcon" aria-label="My account" onClick={() => account()}>
               <UserRound />
             </button>
             <button aria-label={'Shopping bag, ' + qty + ' pieces'} onClick={() => open('bag')}>
@@ -587,6 +588,12 @@ function Shop() {
           <>
             <button className="shade" aria-label="Dismiss menu" onClick={() => toggle(false)} />
             <div className="drop">
+              <button className="mobile" onClick={() => account()}>
+                My account <UserRound size={19} />
+              </button>
+              <button className="mobile" onClick={() => browse('All', true)}>
+                Wishlist <Heart size={19} fill={saved.length ? 'currentColor' : 'none'} />
+              </button>
               {menuItems}
               <button onClick={() => jump('custom')}>Custom orders</button>
               <button onClick={() => jump('samples')}>Samples</button>
