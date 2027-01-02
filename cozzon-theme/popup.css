@@ -1,0 +1,68 @@
+/* Keep native validation, keyboard controls and form submission. */
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  select:not([multiple]):not([size]),
+  select:not([multiple]):not([size])::picker(select) {
+    appearance: base-select;
+  }
+  select::picker(select) {
+    max-height: min(18rem,45dvh);
+    max-width: calc(100vw - 12px);
+    margin-block: 4px;
+    padding: 4px;
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    border: 1px solid var(--color-border);
+    box-shadow: 0 10px 25px var(--color-shadow);
+    transform-origin: var(--picker-origin, center top);
+    transition: transform 150ms ease-in, opacity 140ms ease-in,
+      display 150ms allow-discrete, overlay 150ms allow-discrete;
+    opacity: 0;
+    transform: scale(.93,.04);
+  }
+  select:open::picker(select) {
+    opacity: 1;
+    transform: scale(1);
+    transition-duration: 200ms;
+    transition-timing-function: cubic-bezier(.2,.78,.24,1);
+  }
+  @starting-style {
+    select:open::picker(select) { opacity: 0; transform: scale(.93,.04); }
+  }
+  select::picker-icon { transition: transform 180ms ease; }
+  select:open::picker-icon { transform: rotate(180deg); }
+  select option {
+    padding: 9px 12px;
+    font: 500 14px/1.4 var(--font-body);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  select option:is(:hover,:focus,:checked) {
+    background: var(--color-soft);
+    color: var(--color-primary);
+  }
+}
+
+@supports (interpolate-size: allow-keywords) {
+  details { interpolate-size: allow-keywords; }
+  details::details-content {
+    overflow: clip;
+    height: 0;
+    opacity: 0;
+    transition: height 210ms ease, opacity 160ms ease, content-visibility 210ms allow-discrete;
+  }
+  details[open]::details-content { height: auto; opacity: 1; }
+}
+[data-leaving] { pointer-events: none; }
+dialog[open]::backdrop, .modal-backdrop, .shade {
+  transition: opacity 160ms ease;
+}
+@starting-style {
+  dialog[open]::backdrop, .modal-backdrop, .shade { opacity: 0; }
+}
+dialog[data-leaving]::backdrop,
+.modal-layer:has(> [data-leaving]) .modal-backdrop,
+.shade:has(+ [data-leaving]) { opacity: 0; }
+@media (prefers-reduced-motion:reduce) {
+  select::picker(select), select::picker-icon, details::details-content,
+  dialog[open]::backdrop, .modal-backdrop, .shade { transition: none !important; }
+}

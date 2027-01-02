@@ -2,6 +2,14 @@ import { z } from "zod";
 import { db,json } from "./db.js";
 import { invariant } from "./http.js";
 export const settingsSchema=z.object({
+ registeredName:z.string().trim().max(150).default(""),
+ minimumCaption:z.string().trim().max(75).default("Low MOQ Sample"),
+ mixCaption:z.string().trim().max(85).default("Mixed Size & Color"),
+ dispatchWindow:z.string().trim().max(32).default("4–5 days"),
+ dispatchTerms:z.string().trim().max(95).default("Ready stock after payment"),
+ coverageLabel:z.string().trim().max(50).default("7 Days Delivery"),
+ transitDays:z.number().int().min(0).max(90).default(0),
+ issuePolicy:z.string().trim().max(1600).default(""),
  googleReviewsEnabled:z.boolean().default(false),
  googlePlaceId:z.string().trim().regex(/^(?:[A-Za-z0-9_-]{8,512})?$/).default(""),
  previewWhenEmpty:z.boolean().default(true),
@@ -69,6 +77,10 @@ export async function settings(fresh=false) {
  if(typeof input==="object"&&!Array.isArray(input)){
   delete input.callbackText;
   delete input.callbackTime;
+  // Use the new headings for stores that still have the original secondary captions.
+  if(input.minimumCaption==="Minimum order per style") delete input.minimumCaption;
+  if(input.mixCaption==="On selected styles") delete input.mixCaption;
+  if(input.coverageLabel==="Pan-India delivery") delete input.coverageLabel;
  }
  const value=settingsSchema.parse(input);
  cache={value,expires:Date.now()+15000};return value;

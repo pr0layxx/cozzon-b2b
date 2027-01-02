@@ -1,3 +1,4 @@
+import './popup'
 // Use the active CSS theme for browser chrome and external checkout.
 export function primaryColour() {
   return getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim()

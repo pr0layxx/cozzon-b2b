@@ -96,9 +96,9 @@ tbody tr:hover{background:var(--color-background)}
 .spin{animation:spin .9s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 .modal-layer,.modal-backdrop,.scrim{position:fixed;inset:0}
 .modal-backdrop,.scrim{background:var(--color-backdrop);backdrop-filter:blur(2px)}.scrim{z-index:39}
-.drawer{position:absolute;inset:0 0 0 auto;outline:0;background:var(--color-surface);box-shadow:-20px 0 55px var(--color-shadow);width:min(100%,600px);display:flex;flex-direction:column;animation:open .18s ease-out}
+.drawer{position:absolute;inset:0 0 0 auto;outline:0;background:var(--color-surface);box-shadow:-20px 0 55px var(--color-shadow);width:min(100%,600px);display:flex;flex-direction:column}
 .drawer.wide{width:min(100%,990px)}
-@keyframes open{from{transform:translateX(28px);opacity:.65}}
+
 .drawer-header{padding:21px 25px;border-bottom:1px solid var(--color-border);flex-wrap:nowrap}
 .drawer-header h2{font-size:21px}.drawer-content{padding:23px 25px;overflow:auto;flex:1;overscroll-behavior:contain}
 .action-form,.repeater,.record-editor,.drawer-content,.settings-card,.file-list{display:flex;flex-direction:column;gap:20px}

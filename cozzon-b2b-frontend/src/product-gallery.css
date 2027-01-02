@@ -1,0 +1,101 @@
+.details > section { min-width: 0; }
+.productGallery { width: 100%; }
+.photoStage {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  aspect-ratio: 3 / 4;
+  background: var(--color-soft);
+}
+.photoSlide, .photoRail, .photoRail > span {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  gap: 0;
+}
+.photoSlide {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: zoom-in;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.photoSlide:focus-visible { outline-offset: -4px; }
+.photoRail {
+  flex: none;
+  pointer-events: none;
+  transition: transform .32s cubic-bezier(.22,.75,.25,1);
+}
+.photoRail > span { flex: 0 0 100%; justify-content: center; align-items: center; overflow: hidden; }
+.photoRail img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  transition: transform .24s ease;
+}
+.photoSlide[data-dragging=true] :is(.photoRail,img) { transition: none; }
+.photoSlide[data-dragging=true] { cursor: grabbing; }
+.photoStage :is(.photoPrev,.photoNext,.photoExpand),.photoBar button {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  color: var(--color-primary);
+  background: var(--color-surface);
+  box-shadow: 0 1px 8px var(--color-shadow);
+}
+.photoStage :is(.photoPrev,.photoNext,.photoExpand,.photoPosition) { position: absolute; }
+.photoPrev,.photoNext { top: calc(50% - 20px); }
+.photoPrev { left: 10px; }
+.photoNext { right: 10px; }
+.photoStage button:disabled { opacity: 0; pointer-events: none; }
+.photoExpand { top: 10px; right: 10px; }
+.photoPosition {
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 10px;
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+dialog.productViewer {
+  width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  overflow: hidden;
+  background: var(--color-background);
+}
+dialog.productViewer[open] { display: grid; grid-template-rows: auto minmax(0,1fr); }
+.photoBar {
+  display: flex;
+  align-items: center;
+  padding: 10px 14px;
+  gap: 10px;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+.photoBar strong { margin-right: auto; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.photoBar button { flex: none; box-shadow: none; }
+.photoBar button:hover, .photoStage > button:not(.photoSlide):hover {
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+}
+.fullPhoto { aspect-ratio: auto; min-height: 0; }
+.fullPhoto .photoSlide { touch-action: pinch-zoom; }
+.fullPhoto img { width: auto; height: auto; max-height: 100%; object-fit: contain; }
+.fullPhoto .photoSlide[data-zoom=true] { cursor: zoom-out; }
+@media (max-width: 760px) {
+  .productGallery .photoStage { width: min(100%,45dvh); margin-inline: auto; }
+  .productGallery .fullPhoto { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .photoRail, .photoRail img { transition: none; }
+}

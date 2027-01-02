@@ -210,6 +210,16 @@ export async function commerceRoutes(app:FastifyInstance) {
  });
  app.delete("/cart/:id",async req=>{const u=await identity(req);await db.$transaction(async tx=>{await tx.$queryRaw`SELECT id FROM User WHERE id=${u.id} FOR UPDATE`;await tx.cartItem.deleteMany({where:{userId:u.id,variantId:id.parse((req.params as {id:string}).id)}});});return ok(null);});
  app.delete("/cart",async req=>{const u=await identity(req);await db.$transaction(async tx=>{await tx.$queryRaw`SELECT id FROM User WHERE id=${u.id} FOR UPDATE`;await tx.cartItem.deleteMany({where:{userId:u.id}});});return ok(null);});
+ app.get("/delivery/check",async req=>{
+   const {stateCode,postalCode}=z.object({
+     stateCode:z.string().regex(/^\d{2}$/),
+     postalCode:z.string().regex(/^[1-9]\d{5}$/)
+   }).parse(req.query);
+   const config=await settings();
+   // Test coverage only. Order totals and fees require the actual cart.
+   shippingCost(config,stateCode,postalCode,"DELIVERY",0,0,0);
+   return ok({available:true,transitDays:config.transitDays});
+ });
  app.post("/checkout/price",async req=>{const u=await identity(req),b=z.object({sample:z.boolean().optional(),items:selection,customisations:customSelection,stateCode:z.string().regex(/^\d{2}$/),postalCode:z.string().regex(/^\d{6}$/).optional(),shippingMethod}).parse(req.body);return ok(await calculate(db,u.id,b.items,b.stateCode,undefined,b.customisations,{sample:b.sample,postalCode:b.postalCode,method:b.shippingMethod}));});
  app.post("/admin/orders",async req=>{await identity(req,"orders.create");const {userId,source,...b}=checkout.extend({userId:id,source:z.enum(["MANUAL","PHONE","WHATSAPP","SAMPLE"])}).parse(req.body);return ok(await createOrder(userId,source,z.string().min(8).max(120).parse(req.headers["idempotency-key"]),b));});
  app.get("/orders",async req=>{const u=await identity(req);return ok(await db.order.findMany({where:{userId:u.id},...pageArgs(page.parse(req.query)),orderBy:{createdAt:"desc"}}));});

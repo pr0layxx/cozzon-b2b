@@ -17,9 +17,11 @@ export function size(v) {
 export function cheapest(p) {
   const slab = p.slabs?.at(-1)
   const variants = p.variants.filter((v) => p.madeToOrder || v.available >= v.moq)
-  return slab && variants.length
+  const floor = Math.max(p.moq, Number(p.attributes?.minPerColour || 0), slab?.minimum || 0, Math.min(...variants.map(v => v.moq)))
+  const quantity = p.moq + Math.ceil((floor - p.moq) / (p.increment || 1)) * (p.increment || 1)
+  return slab && variants.length && quantity <= (p.maxQty ?? Infinity) && quantity <= (slab.maximum ?? Infinity)
     ? {
-        quantity: slab.minimum,
+        quantity,
         price: slab.unitPrice + Math.min(...variants.map((v) => v.adjustment || 0)),
       }
     : null

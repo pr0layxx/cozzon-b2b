@@ -1,3 +1,5 @@
+import {reveal,dismiss} from "../../../cozzon-theme/popup";
+import {useLayoutEffect} from "react";
 import { MediaThumb } from "./MediaThumb";
 import { useState,useEffect,useId,useRef,type FormEvent,type ReactNode } from "react";
 import { Plus,Trash2,Search,X,ChevronDown,LoaderCircle,AlertCircle } from "lucide-react";
@@ -71,6 +73,11 @@ export function RemotePicker({kind,value,onChange,multiple=false,placeholder}:{k
  const [pickPage,pick]=useState(1),[lastPage,pages]=useState(1)
  const [assets,cacheAssets]=useState<Record<string,RecordData>>({})
  const ref=useRef<HTMLDivElement>(null);
+ const listBox=useRef<HTMLDivElement>(null);
+ const hideOptions=()=>dismiss(listBox.current,()=>setOpen(false),true);
+ useLayoutEffect(()=>{
+   if(open&&listBox.current) return reveal(listBox.current,true);
+ },[open]);
  const selected=multiple?strings(value):text(value)?[text(value)]:[];
  const key=selected.join(",");
  useEffect(()=>{
@@ -86,14 +93,14 @@ export function RemotePicker({kind,value,onChange,multiple=false,placeholder}:{k
  const timer=setTimeout(()=>{const isId=/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(search);api.get<RecordData[]>(query("/admin/lookups/"+kind,{q:isId?undefined:search,selected:isId?search:undefined,limit:20,page:kind==="media"?pickPage:1}),controller.signal).then(r=>{if(controller.signal.aborted)return;setOptions(r.data);if(kind==="media"){pages(Math.max(1,Math.ceil((r.meta?.total??r.data.length)/20)));cacheAssets(v=>({...v,...Object.fromEntries(r.data.map(item=>[text(item.id),item]))}));}setKnown(v=>({...v,...Object.fromEntries(r.data.map(x=>[text(x.id),text(x.label)]))}));}).catch(e=>{if(!controller.signal.aborted)setError(errorMessage(e));}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});},160);
  return()=>{clearTimeout(timer);controller.abort();};
  },[kind,search,open,pickPage]);
- useEffect(()=>{const close=(event:PointerEvent)=>{if(!ref.current?.contains(event.target as Node))setOpen(false);};document.addEventListener("pointerdown",close);return()=>document.removeEventListener("pointerdown",close);},[]);
- return <div className="picker" ref={ref}>
+ useEffect(()=>{const close=(event:PointerEvent)=>{if(!ref.current?.contains(event.target as Node))hideOptions();};document.addEventListener("pointerdown",close);return()=>document.removeEventListener("pointerdown",close);},[]);
+ return <div className="picker" ref={ref} onKeyDown={e=>{if(open&&e.key==="Escape"){e.preventDefault();e.stopPropagation();hideOptions();}}}>
  {selected.length>0&&<div className="selected-values">{selected.map(item=><span className="selection-chip" key={item}>{kind==="media"&&assets[item]&&<MediaThumb item={assets[item]}/>}<span>{known[item]??item.slice(0,8)}</span><button type="button" aria-label={"Remove "+(known[item]??item)} onClick={()=>onChange(multiple?selected.filter(x=>x!==item):"")}><X size={13}/></button></span>)}</div>}
- <div className="picker-control"><Search size={15}/><input value={search} onChange={e=>{pick(1);setSearch(e.target.value);setOpen(true);}} onFocus={()=>setOpen(true)} placeholder={placeholder??(kind==="media"?"Search name or extension…":"Search "+kind+"…")} aria-label={"Search "+kind} onKeyDown={e=>{if(e.key==="Escape"){setOpen(false);e.stopPropagation();}}}/><button type="button" className="icon-button" aria-label="Show options" onClick={()=>setOpen(v=>!v)}><ChevronDown size={16}/></button></div>
- {open&&<div className={"picker-options"+(kind==="media"?" libraryPicker":"")} role={kind==="media"?"group":"listbox"}>
+ <div className="picker-control"><Search size={15}/><input value={search} onChange={e=>{pick(1);setSearch(e.target.value);setOpen(true);}} onFocus={()=>setOpen(true)} placeholder={placeholder??(kind==="media"?"Search name or extension…":"Search "+kind+"…")} aria-label={"Search "+kind} /><button type="button" className="icon-button" aria-label="Show options" aria-expanded={open} onClick={()=>open?hideOptions():setOpen(true)}><ChevronDown size={16}/></button></div>
+ {open&&<div ref={listBox} className={"picker-options"+(kind==="media"?" libraryPicker":"")} role={kind==="media"?"group":"listbox"}>
    {loading?<div className="picker-message">Searching…</div>:error?<div className="picker-message error-text">{error}</div>:
     options.length===0?<div className="picker-message">No matching records</div>:options.map(item=>{
-      const choose=()=>{const id=text(item.id);onChange(multiple?[...new Set([...selected,id])]:id);setOpen(false);setSearch("");pick(1);}
+      const choose=()=>{const id=text(item.id);onChange(multiple?[...new Set([...selected,id])]:id);hideOptions();setSearch("");pick(1);}
       const chosen=selected.includes(text(item.id))
       return kind==="media"
         ? <div className="pickAsset" key={text(item.id)}>
@@ -138,7 +145,13 @@ export function FormFields({fields,value,onChange}:{fields:Field[];value:RecordD
 export function ActionForm({fields,initial={},submit,onDone,onCancel,buttonLabel="Save changes",description,danger=false}:{fields:Field[];initial?:RecordData;submit:(body:RecordData,key:string)=>Promise<unknown>;onDone:(data:unknown)=>void;onCancel:()=>void;buttonLabel?:string;description?:string;danger?:boolean}){
  const [value,setValue]=useState(()=>formInitial(fields,initial)),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const key=useRef(crypto.randomUUID()),{notify,invalidate}=useApp();
- async function handle(event:FormEvent){event.preventDefault();setError("");setBusy(true);try{const body=serializeFields(fields,value);if(fields.some(f=>f.name==="mixedExtra")){body.attributes={...record(body.attributes),...(body.gsm!==undefined?{gsm:body.gsm}:{}),samplePrice:body.samplePrice??0,minPerColour:body.minPerColour??0,mixedExtra:body.mixedExtra??0};delete body.gsm;delete body.samplePrice;delete body.minPerColour;delete body.mixedExtra;}
+ async function handle(event:FormEvent){event.preventDefault();setError("");setBusy(true);try{const body=serializeFields(fields,value);if(fields.some(f=>f.name==="mixedExtra")){body.attributes={...record(body.attributes),...(body.gsm!==undefined?{gsm:body.gsm}:{}),samplePrice:body.samplePrice??0,minPerColour:body.minPerColour??0,mixedExtra:body.mixedExtra??0};for(const key of ["fabric","sizeChart"]){
+ const value=text(body[key]).trim();
+ if(value.length>1000)throw Error("Fabric and size guide fields allow up to 1000 characters each.");
+ if(value)record(body.attributes)[key]=value;
+ delete body[key];
+ }
+ delete body.gsm;delete body.samplePrice;delete body.minPerColour;delete body.mixedExtra;}
  const result=await submit(body,key.current);invalidate();notify("Changes saved");onDone(result);}catch(e){setError(errorMessage(e));}finally{setBusy(false);}}
  return <form onSubmit={handle} className="action-form">{description&&<p className="form-notice">{description}</p>}<FormFields fields={fields} value={value} onChange={setValue}/>{error&&<div className="error-banner" role="alert"><AlertCircle size={18}/><span>{error}</span></div>}<div className="form-footer"><button type="button" className="button secondary" onClick={onCancel} disabled={busy}>Cancel</button><button type="submit" className={"button "+(danger?"danger":"primary")} disabled={busy}>{busy&&<LoaderCircle size={17} className="spin"/>}{busy?"Saving…":buttonLabel}</button></div></form>;
 }

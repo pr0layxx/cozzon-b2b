@@ -1,6 +1,9 @@
+import { ProductGallery } from './ProductGallery'
+import {reveal,dismiss} from '../../cozzon-theme/popup'
+import {BuyerHighlights,ProductFacts,OrderSupport} from './BuyerDetails'
 import { GoogleReviews } from './GoogleReviews'
 import { Gallery } from './gallery/Gallery'
-import { StrictMode, useEffect, useState, useRef, useCallback, type ReactNode } from 'react'
+import { StrictMode, useLayoutEffect, useEffect, useState, useRef, useCallback, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowUpRight,
@@ -17,7 +20,8 @@ import {
   X,
   Truck,
   Layers,
-  Shirt,
+  Box,
+  Users,
   Headset,
   SlidersHorizontal,
   ChevronRight,
@@ -83,25 +87,29 @@ const brandImage = (s: Row) =>
     </>
   )
 function Modal({
+  surface,
   title,
   close,
   children,
   wide,
   print,
 }: {
+  surface: React.RefObject<HTMLDialogElement | null>
   title: string
   close: () => void
   children: ReactNode
   print?: boolean
   wide?: boolean
 }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  const ref = surface
+  useLayoutEffect(() => {
     const box = ref.current!
     const previousOverflow = document.body.style.overflow
     box.showModal()
+    const stop = reveal(box)
     document.body.style.overflow = 'hidden'
     return () => {
+      stop?.()
       box.close()
       document.body.style.overflow = previousOverflow
     }
@@ -172,14 +180,14 @@ function currentSection() {
   return visible.getAttribute('data-call-section') || sections[visible.id]
 }
 
-function CallbackForm({ context, close }: { context: CallContext; close: () => void }) {
+function CallbackForm({ context, close, surface }: { surface:React.RefObject<HTMLDialogElement | null>; context: CallContext; close: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [sent, setSent] = useState(false)
   const attempt = useRef({ details: '', key: '' })
 
   return (
-    <Modal title={sent ? 'Callback requested' : 'Request a call'} close={close}>
+    <Modal surface={surface} title={sent ? 'Callback requested' : 'Request a call'} close={close}>
       {sent ? (
         <div className="stack" role="status">
           <p>Thanks! Our team will call you shortly to discuss your requirements.</p>
@@ -222,8 +230,7 @@ function CallbackForm({ context, close }: { context: CallContext; close: () => v
 }
 function Product({ p, initial, buy, call, prices, liked, toggleSaved }: any) {
   const [counts, set] = useState<Record<string, number>>(initial || {}),
-    [chosen, choose] = useState(colours(p)[0] || 'Standard'),
-    [image, setImage] = useState(0)
+    [chosen, choose] = useState(colours(p)[0] || 'Standard')
   const calc = quote(p, counts)
   const tier = range(p, calc.total)
   const show = prices && Boolean(p.slabs?.length)
@@ -239,16 +246,7 @@ function Product({ p, initial, buy, call, prices, liked, toggleSaved }: any) {
   return (
     <div className="details">
       <section>
-        <img className="heroProduct" src={pics[image]} alt={p.name} />
-        {pics.length > 1 && (
-          <div className="thumbs">
-            {pics.map((u: string, i: number) => (
-              <button key={u} className={i === image ? 'selected' : ''} onClick={() => setImage(i)}>
-                <img src={u} alt={'View ' + (i + 1)} />
-              </button>
-            ))}
-          </div>
-        )}
+        <ProductGallery key={p.id} pictures={pics} name={p.name} />
         <p>{p.description}</p>
         {fabricWeight(rule) && <strong>{fabricWeight(rule)}</strong>}
         <p>
@@ -256,20 +254,14 @@ function Product({ p, initial, buy, call, prices, liked, toggleSaved }: any) {
             .filter(
               ([k]) =>
                 k.trim().toLowerCase() !== 'gsm' &&
-                !['samplePrice', 'mixedExtra', 'minPerColour'].includes(k),
+                !['samplePrice', 'mixedExtra', 'minPerColour','sizeChart'].includes(k),
             )
             .map(([k, x]) => k + ': ' + String(x))
             .join(' · ')}
         </p>
       </section>
       <section>
-        <strong>Minimum order (MOQ): {p.moq} pieces</strong>
-        {rule.minPerColour > 0 && <span> · {rule.minPerColour} per colour</span>}
-        <p>
-          Mix sizes freely within one colour.
-          {p.aggregation !== 'PRODUCT' &&
-            ' Pricing and minimums are grouped by ' + p.aggregation.toLowerCase() + '.'}
-        </p>
+        <ProductFacts p={p} show={show}/>
         {show ? (
           <div className="tiers">
             <div>
@@ -363,6 +355,9 @@ function Product({ p, initial, buy, call, prices, liked, toggleSaved }: any) {
             ))}
           </div>
         )}
+        {show && calc.lines.length>0 && calc.lines.every((line:Row)=>line.unitPrice!==undefined) && <div className="selectionRates">
+          {calc.lines.map(line=><div key={line.variantId}><span>{colour(line.variant)} / {size(line.variant)} × {line.quantity}</span><b>{currency(line.unitPrice!)}/pc</b></div>)}
+        </div>}
         <div className="sum">
           <b>{calc.total} pieces</b>
           <strong>{show ? currency(calc.subtotal) : 'Price on request'}</strong>
@@ -375,7 +370,7 @@ function Product({ p, initial, buy, call, prices, liked, toggleSaved }: any) {
         </small>
         {show && (
           <p className="fine">
-            Estimated merchandise price. Checkout confirms stock, discounts, tax and delivery.
+            {p.taxInclusive?'GST included in the listed price.':'GST added at checkout.'} Shipping and discounts are confirmed before payment.
           </p>
         )}
         <div className="buttons purchase">
@@ -468,7 +463,7 @@ function Shop() {
     [reviews, feedback] = useState<Row[]>([])
   const [slide, change] = useState(0),
     [panel, setPanel] = useState(''),
-    [menu, toggle] = useState(false),
+    [menu, setMenu] = useState(false),
     [search, searchFor] = useState(''),
     [sort, sortBy] = useState('Featured'),
     [filter, select] = useState('All'),
@@ -479,10 +474,20 @@ function Shop() {
     [signed, auth] = useState(false),
     [after, next] = useState('account'),
     [message, alert] = useState('')
+  const menuBox = useRef<HTMLDivElement>(null)
+  const panelBox = useRef<HTMLDialogElement>(null)
+  const callBox = useRef<HTMLDialogElement>(null)
+  useLayoutEffect(() => {
+    if (menu && menuBox.current) return reveal(menuBox.current, true)
+  }, [menu])
+  const toggle = useCallback((show: boolean) => {
+    if (show) setMenu(true)
+    else dismiss(menuBox.current, () => setMenu(false), true)
+  }, [])
   const open = useCallback((view: string) => {
     toggle(false)
     setPanel(view)
-  }, [])
+  }, [toggle])
   const [direct, quick] = useState<Entry[]>([])
   const [sampleOrder, isSample] = useState(false)
   const beginCheckout = (selection: Entry[], sample = false) => {
@@ -490,7 +495,10 @@ function Shop() {
     isSample(sample)
     account('checkout')
   }
-  const close = useCallback(() => open(''), [open])
+  const close = useCallback(() => {
+    const box = panelBox.current
+    dismiss(box, () => { if (panelBox.current === box) setPanel('') })
+  }, [])
   const {page, home} = useStorePages(config.brand, close)
   const [placedOrder, setPlacedOrder] = useState<string>()
   const account = async (target = 'account') => {
@@ -703,7 +711,7 @@ function Shop() {
         {menu && (
           <>
             <button className="shade" aria-label="Dismiss menu" onClick={() => toggle(false)} />
-            <div className="drop">
+            <div className="drop" ref={menuBox}>
               <button className="mobile" onClick={() => account()}>
                 My account <UserRound size={19} />
               </button>
@@ -782,6 +790,7 @@ function Shop() {
                 </div>
               </div>
             </section>
+            <BuyerHighlights config={config} />
             {config.portfolioVisible !== false && portfolio.length > 0 && (
               <TrustedBrandsSection completed={inkCompleted} clients={portfolio} onUnavailable={id => work(items => items.filter(item => item.id !== id))} />
             )}
@@ -825,18 +834,26 @@ function Shop() {
                   return (
                     <article key={r.id}>
                       <button className="product" onClick={() => view(r)}>
-                        <div className="picture">
-                          <img loading="lazy" src={photo(r)} alt={r.name} />
-                        </div>
-                        <div className="pname">{r.name}</div>
-                        <div className="price">
-                          {gsm && <span>{gsm}</span>}
-                          {info && config.showPrices !== false ? (
-                            <b>{currency(info.price)}/pc</b>
-                          ) : (
-                            <small>Order by phone</small>
-                          )}
-                        </div>
+                        <span className="picture">
+                          <img loading="lazy" src={photo(r)} alt="" />
+                        </span>
+                        <span className="productInfo">
+                          <strong className="pname">{r.name}</strong>
+                          <span className="price">
+                            {gsm && <span className="fabricChip"><Layers aria-hidden="true" />{gsm}</span>}
+                            {info && config.showPrices !== false ? (
+                              <b>From {currency(info.price)}/pc</b>
+                            ) : (
+                              <small>Order by phone</small>
+                            )}
+                          </span>
+                          <span className="cardMinimum">
+                            <span><Box aria-hidden="true" />MOQ: {r.moq} {r.moq === 1 ? 'pc' : 'pcs'}</span>
+                            {info && config.showPrices !== false && (
+                              <span><Users aria-hidden="true" />Rate at {info.quantity}+ pcs</span>
+                            )}
+                          </span>
+                        </span>
                       </button>
                     </article>
                   )
@@ -963,7 +980,7 @@ function Shop() {
       </main>
       <StoreFooter {...actions} logo={brandImage(config)} />
       {(page || !showingLabellingCall) && <div className="mobilebar">{callButton('Mobile bar')}</div>}
-      {callback && <CallbackForm context={callback} close={() => requestCall(undefined)} />}
+      {callback && <CallbackForm surface={callBox} context={callback} close={() => dismiss(callBox.current, () => requestCall(undefined))} />}
       {message && (
         <div className="toast" role="status">
           {message}
@@ -972,6 +989,7 @@ function Shop() {
       {panel && (
         <Modal
           key={panel}
+          surface={panelBox}
           title={
             (
               {
@@ -1037,6 +1055,7 @@ function Shop() {
           {panel === 'help' && (
             <div className="supportDetails">
               {actions.email && <a href={'mailto:' + actions.email}>{actions.email}</a>}
+              <OrderSupport config={config}/>
               <h3>Returns</h3>
               <p>{config.returnPolicy || 'Contact us with your order number and details of the issue.'}</p>
               <h3>Cancellations</h3>

@@ -1,3 +1,4 @@
+import {Arrival,OrderSupport,DestinationState} from './BuyerDetails'
 import { primaryColour } from '../../cozzon-theme/browser'
 import { useState, useEffect, useRef, type FormEvent, type ReactNode } from 'react'
 import {
@@ -259,7 +260,7 @@ function Breakdown({ o }: any) {
     <div className="bill">
       {[
         ['Products', o.subtotal],
-        ['Tax', o.tax],
+        ['GST', o.tax],
         ['Shipping', o.shipping],
         ['Order total', o.total],
       ].map(([label, n]) => (
@@ -400,10 +401,7 @@ export function Checkout({ call, entries, settings, done, sample }: any) {
             City
             <input required name="city" />
           </label>
-          <label>
-            State code (two-digit GST code)
-            <input name="stateCode" required pattern="[0-9]{2}" placeholder="19" />
-          </label>
+          <DestinationState/>
           <label>
             PIN code
             <input name="postalCode" inputMode="numeric" pattern="[0-9]{6}" required />
@@ -439,9 +437,8 @@ export function Checkout({ call, entries, settings, done, sample }: any) {
           {price && (
             <>
               <Breakdown o={price} />
-              <p>
-                {price.quantity} pieces · Estimated lead time {price.leadDays} days
-              </p>
+              <Arrival price={price} config={settings}/>
+              <OrderSupport config={settings}/>
               {settings.paymentMethods?.includes('ONLINE') &&
                 settings.razorpayReady !== false &&
                 settings.advanceBps < 10000 && (

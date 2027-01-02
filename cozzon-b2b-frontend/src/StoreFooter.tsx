@@ -139,6 +139,14 @@ export function StoreFooter({logo, ...props}: Props & {logo: ReactNode}) {
             <button onClick={quote}>Get a custom quote <ArrowUpRight size={15} /></button>
           </div>
         </div>
+        <div className="businessIdentity">
+          <div>
+            <strong>{config.registeredName || config.brand}</strong>
+            {config.gstin && <span>GSTIN {config.gstin}</span>}
+            {config.companyAddress && <address>{config.companyAddress}</address>}
+          </div>
+          <button onClick={props.callback}>Request a call <ArrowUpRight size={17}/></button>
+        </div>
         <div className="footBottom">
           <span>© {new Date().getFullYear()} {config.brand}</span>
           <button onClick={() => window.scrollTo(0,0)}>Back to top <ArrowUp size={15} /></button>
@@ -158,6 +166,7 @@ export function StorePage({page, actions}: {page: Page; actions: Props}) {
     ['How do I get a custom print quote?', 'Upload your artwork and choose the garment, print type and quantities. You can use one design on several garments or add another design. Leave your name and phone number so our team can confirm the details.', 'Get a custom quote', quote],
     ['Where can I see my payments and order status?', 'Sign in to My orders to check your order status, payments and balance. For orders arranged by phone, give the team your account email so they can link your order.', 'My orders', orders],
     ['How can I change or cancel an order?', config.cancellationPolicy || 'Contact us with your order number and the change you need. Our team will check the current production stage and confirm what is possible.', 'Contact us', contact],
+    ['What if items arrive damaged, missing or misprinted?',config.issuePolicy || config.returnPolicy || 'Send us your order number, affected quantities and photos of the items and package. Our team will review the issue and confirm the next steps.', 'Contact us', contact],
     ['How do I request a return?', config.returnPolicy || 'Have your order number, the affected sizes and quantities, and photos of the issue ready. Contact the team for return instructions.', 'Contact us', contact],
   ]
   const matches = answers.filter(([q,a]) => (q+' '+a).toLowerCase().includes(query.trim().toLowerCase()))
