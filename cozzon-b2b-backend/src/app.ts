@@ -1,3 +1,5 @@
+import { googleReviewRoutes } from "./modules/google-reviews.js";
+import { callbackRoutes } from "./modules/callbacks.js";
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
@@ -43,7 +45,7 @@ export async function buildApp(){
  app.get("/health/live",async()=>ok({status:"live",version:"0.3.0"}));
  app.get("/health/ready",async(_req,reply)=>{try{await db.$queryRaw`SELECT 1`;return ok({status:"ready"});}catch{return reply.code(503).send({success:false,error:{code:"NOT_READY",message:"Database unavailable"}});}});
  await app.register(authRoutes,{prefix:"/api/v1/auth"});
- for(const routes of [printQuoteRoutes,catalogRoutes,commerceRoutes,paymentRoutes,salesRoutes,adminRoutes,mediaRoutes,customRoutes,guestCartRoutes,invoiceRoutes,feedbackRoutes,reportRoutes,adminPanelRoutes])await app.register(routes,{prefix:"/api/v1"});
+ for(const routes of [googleReviewRoutes,printQuoteRoutes,catalogRoutes,commerceRoutes,paymentRoutes,salesRoutes,callbackRoutes,adminRoutes,mediaRoutes,customRoutes,guestCartRoutes,invoiceRoutes,feedbackRoutes,reportRoutes,adminPanelRoutes])await app.register(routes,{prefix:"/api/v1"});
  app.addHook("onClose",async()=>{await db.$disconnect();});
  return app;
 }

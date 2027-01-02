@@ -107,7 +107,6 @@ nav,
 .past,
 .cartline,
 .assist > .wrap,
-footer > .wrap,
 .thumbs,
 .check,
 .bill > div {
@@ -402,7 +401,6 @@ h3 {
 .sum,
 .past,
 .bill > div,
-footer > .wrap,
 .qty,
 .assist > .wrap {
   justify-content: space-between;
@@ -603,25 +601,6 @@ blockquote strong,
 .sum small {
   display: block;
   margin-top: 5px;
-}
-footer {
-  background: var(--color-primary);
-  color: var(--color-text-inverse);
-  padding: 38px 0;
-}
-footer > .wrap {
-  flex-wrap: wrap;
-}
-footer button:hover {
-  color: var(--color-accent);
-}
-footer img {
-  width: 92px;
-  mix-blend-mode: screen;
-}
-footer b + div {
-  max-width: 320px;
-  font-size: 14px;
 }
 dialog {
   padding: 0;
@@ -1187,13 +1166,6 @@ textarea {
   .mobilebar .phoneOrder {
     width: 100%;
   }
-  footer {
-    padding-bottom: 100px;
-  }
-  footer > .wrap {
-    align-items: flex-start;
-    flex-direction: column;
-  }
   .tabs::-webkit-scrollbar {
     display: none;
   }
@@ -1433,8 +1405,7 @@ textarea {
   letter-spacing: 0.04em;
 }
 .sampleGrid,
-.reviewGrid,
-.clientGrid {
+.reviewGrid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 22px;
@@ -1476,31 +1447,6 @@ textarea {
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   color: var(--color-text-primary);
-}
-.clientGrid article > a,
-.clientGrid article > div {
-  display: grid;
-  gap: 18px;
-  justify-items: center;
-  align-content: center;
-  border: 1px solid var(--color-border);
-  padding: 26px 14px;
-  min-height: 165px;
-  color: var(--color-text-primary);
-  text-align: center;
-  text-decoration: none;
-}
-.clientGrid article > a:hover {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-}
-.clientGrid img {
-  width: 100%;
-  height: 72px;
-  object-fit: contain;
-}
-.clientGrid video {
-  width: 100%;
 }
 .reviewGrid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1549,7 +1495,6 @@ textarea {
 }
 @media (max-width: 900px) {
   .sampleGrid,
-  .clientGrid,
   .reviewGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
@@ -1573,9 +1518,6 @@ textarea {
     width: min(100%, 45vh);
     margin: auto;
   }
-  .clientGrid article > a {
-    padding: 14px 9px;
-  }
   .buttons.productHelp > * {
     min-width: 100%;
     width: 100%;
@@ -1590,8 +1532,6 @@ textarea {
 .inside form select {
   border: 1px solid var(--color-border);
 }
-.clientGrid article > a,
-.clientGrid article > div,
 .reviewGrid figure {
   border: 1px solid var(--color-border);
 }
@@ -1699,5 +1639,139 @@ form select {
 @media (max-width: 600px) {
   .price {
     padding: 0 9px 11px;
+  }
+}
+
+.buyerBills {
+  display: grid;
+  justify-items: start;
+  gap: 9px;
+  margin: 16px 0;
+}
+.buyerBills .full { flex-wrap: wrap; gap: 6px; white-space: normal; }
+.buyerBills .full span { font-size: 12px; overflow-wrap: anywhere; }
+.buyerBills .link { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; }
+
+.callbackForm p { margin: 0; color: var(--color-text-secondary); }
+.callbackForm strong { color: var(--color-primary); }
+.callbackForm [role="alert"] { color: var(--color-error); }
+.callbackForm button { width: 100%; }
+
+.whiteLabelling {
+  background: var(--color-surface);
+  color: var(--color-primary);
+  padding-block: clamp(40px, 5vw, 84px);
+}
+.labellingLayout {
+  width: min(92.5%, 1550px);
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: clamp(26px, 3.6vw, 60px) 20px;
+}
+.labellingHeading {
+  padding-left: 1%;
+}
+.labellingHeading p {
+  font-size: clamp(12px, 1.35vw, 22px);
+  font-weight: 700;
+  color: var(--color-secondary);
+  letter-spacing: .2em;
+  text-transform: uppercase;
+}
+.labellingHeading h2 {
+  margin: .28em 0 0;
+  font-size: clamp(30px, 4.2vw, 72px);
+  font-weight: var(--weight-hero);
+  letter-spacing: -.045em;
+  line-height: 1.08;
+}
+.labellingLayout .labellingCall {
+  min-width: clamp(156px, 18vw, 310px);
+  min-height: clamp(48px, 4.6vw, 76px);
+  font-size: clamp(16px, 1.8vw, 28px);
+  font-weight: 600;
+  gap: .6em;
+  margin-right: min(1vw, 16px);
+}
+.labellingLayout .labellingCall svg {
+  width: 1.05em;
+  height: 1.05em;
+  fill: currentColor;
+  stroke-width: 1;
+}
+.labellingSteps {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(4px, .45vw, 8px);
+}
+.labellingSteps figure { margin: 0; }
+.labellingSteps figcaption {
+  padding: .38em 0 0 .1em;
+  font-size: clamp(16px, 1.78vw, 30px);
+  font-weight: 700;
+  letter-spacing: -.035em;
+  line-height: 1.25;
+}
+.labellingPhoto {
+  aspect-ratio: 256 / 433;
+  background: var(--color-sand-light) url('/images/white-labelling.png') no-repeat;
+}
+/* Each photograph occupies a separate region of the supplied desktop and mobile artwork. */
+@media (min-width: 761px) {
+  .labellingSteps figure:nth-child(1) .labellingPhoto {
+    background-size: 600.0000% auto;
+    background-position: 3.9844% 62.4365%;
+  }
+  .labellingSteps figure:nth-child(2) .labellingPhoto {
+    background-size: 602.3529% auto;
+    background-position: 24.5121% 62.4365%;
+  }
+  .labellingSteps figure:nth-child(3) .labellingPhoto {
+    background-size: 607.1146% auto;
+    background-position: 44.8168% 62.4365%;
+  }
+  .labellingSteps figure:nth-child(4) .labellingPhoto {
+    background-size: 600.0000% auto;
+    background-position: 65.1563% 62.4365%;
+  }
+}
+@media (max-width: 760px) {
+  .labellingLayout {
+    width: min(90%, 530px);
+    grid-template-columns: 1fr;
+    gap: clamp(22px, 6vw, 32px);
+  }
+  .labellingHeading { padding-left: 2%; }
+  .labellingHeading p { font-size: clamp(11px, 3.45vw, 18px); }
+  .labellingHeading h2 { font-size: clamp(27px, 8.65vw, 46px); max-width: 13ch; margin-top: .4em; }
+  .labellingLayout .labellingCall {
+    grid-row: 3;
+    margin: 0;
+    width: 100%;
+    font-size: clamp(17px, 5vw, 23px);
+    min-height: 52px;
+  }
+  .labellingSteps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 19px 9px; }
+  .labellingSteps figcaption { font-size: clamp(14px, 4.35vw, 22px); }
+  .labellingPhoto { aspect-ratio: 162 / 200; }
+  .labellingSteps figure:nth-child(n+3) .labellingPhoto { aspect-ratio: 162 / 182; }
+  .labellingSteps figure:nth-child(1) .labellingPhoto {
+    background-size: 954.0373% 512%;
+    background-position: 84.2182% 41.6262%;
+  }
+  .labellingSteps figure:nth-child(2) .labellingPhoto {
+    background-size: 948.1481% 512%;
+    background-position: 96.9432% 41.6262%;
+  }
+  .labellingSteps figure:nth-child(3) .labellingPhoto {
+    background-size: 954.0373% 562.6374%;
+    background-position: 84.2182% 70.6651%;
+  }
+  .labellingSteps figure:nth-child(4) .labellingPhoto {
+    background-size: 948.1481% 562.6374%;
+    background-position: 96.9432% 70.6651%;
   }
 }

@@ -35,7 +35,7 @@ export async function restore() {
   if (result?.accessToken) access = result.accessToken
   else if (prior) clear()
 }
-export async function api(path: string, body?: any, method?: string, key?: string) {
+async function request(path: string, body?: any, method?: string, key?: string) {
   const prior = access
   let res = await call(path, body, method, key)
   if (res.status === 401 && prior && !path.startsWith('/auth/')) {
@@ -45,7 +45,24 @@ export async function api(path: string, body?: any, method?: string, key?: strin
     }
     if (access) res = await call(path, body, method, key)
   }
-  return unwrap(res)
+  return res
+}
+export async function api(path: string, body?: any, method?: string, key?: string) {
+  return unwrap(await request(path, body, method, key))
+}
+export async function downloadBill(path: string, name: string) {
+  const res = await request(path)
+  if (!res.ok) await unwrap(res)
+  if (!res.headers.get('content-type')?.includes('application/pdf')) throw Error('Please refresh your order and try again.')
+  const file = URL.createObjectURL(await res.blob())
+  const link = document.createElement('a')
+  link.href = file
+  link.download = name.replace(/[^a-zA-Z0-9_-]/g, '-') + '.pdf'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(file), 60000)
+
 }
 export async function signIn(data: Row) {
   access = (await api('/auth/login', { ...data, ...browser })).accessToken

@@ -1,0 +1,95 @@
+.clientNetwork {
+  background: var(--color-background);
+  color: var(--color-primary);
+  padding-block: clamp(14px, 1.4vw, 22px);
+  border-bottom: 1px solid var(--color-border);
+}
+.networkTitle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+.networkTitle p {
+  color: var(--color-secondary);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+.networkTitle h2 {
+  padding-left: 16px;
+  border-left: 2px solid var(--color-accent);
+  font-size: clamp(18px, 1.45vw, 22px);
+  line-height: 1.2;
+  letter-spacing: -.025em;
+  color: inherit;
+}
+.brandCanvas { position: relative; isolation: isolate; }
+.clientGrid {
+  display: grid;
+  grid-template-columns: repeat(var(--desktop),minmax(0,1fr));
+}
+.clientGrid > * {
+  position: relative;
+  height: clamp(54px,4.4vw,68px);
+  color: inherit;
+}
+.clientGrid > *::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  border: 1px solid color-mix(in srgb,var(--color-secondary) 13%,transparent);
+}
+.clientGrid img {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 68%;
+  height: 64%;
+  object-fit: contain;
+}
+.clientGrid.animating img { filter: grayscale(1); opacity: .59; }
+.brandCanvas canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+}
+.clientGrid a svg {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  z-index: 3;
+  opacity: 0;
+  color: inherit;
+  background: var(--color-surface);
+}
+.clientGrid a:focus-visible::after {
+  outline: 3px solid var(--color-secondary);
+  outline-offset: -4px;
+}
+.clientGrid a:focus-visible svg { opacity: 1; }
+@media (hover:hover) and (pointer:fine) {
+  .clientGrid a:hover svg { opacity: 1; }
+}
+@media (min-width: 601px) and (max-width: 900px) {
+  .clientGrid { grid-template-columns: repeat(var(--tablet),minmax(0,1fr)); }
+}
+@media (max-width: 600px) {
+  .networkTitle { flex-direction: column; gap: 3px; margin-bottom: 10px; text-align: center; }
+  .networkTitle p { font-size: 9px; }
+  .networkTitle h2 { border: 0; padding: 0; font-size: clamp(15px, 4.35vw, 18px); }
+  .clientGrid { grid-template-columns: repeat(var(--mobile),minmax(0,1fr)); }
+  .clientGrid > * { height: 48px; }
+  .clientGrid a svg { right: 4px; top: 4px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .clientGrid.animating img { filter:none; opacity:1; }
+  .brandCanvas canvas { display:none; }
+}

@@ -13,6 +13,25 @@ const attributes=z.record(z.string(),z.union([z.string().max(1000),z.number().fi
 export const product=z.object({slug,sku:z.string().min(1).max(80),name:z.string().min(1).max(150),description:z.string().max(20000),categoryId:id,attributes,media:z.array(z.string().uuid()).max(30).default([]),status:z.enum(["DRAFT","ACTIVE","INACTIVE","ARCHIVED"]).default("DRAFT"),featured:z.boolean().default(false),moq:quantity,maxQty:quantity.nullable().default(null),increment:quantity.default(1),aggregation:z.enum(["PRODUCT","COLOUR","VARIANT"]).default("PRODUCT"),madeToOrder:z.boolean().default(false),leadDays:z.number().int().min(0).max(365).default(0),hsn:z.string().regex(/^\d{4,8}$/),taxBps:z.number().int().min(0).max(10000),taxInclusive:z.boolean().default(false),slabs:slabSchema}).strict();
 export const variant=z.object({sku:z.string().min(1).max(80),attributes,colour:z.string().max(80).optional(),adjustment:z.number().int().min(-10000000).max(10000000).default(0),moq:quantity.default(1),active:z.boolean().default(true),weightGrams:z.number().int().min(0).max(100000).default(0),lowThreshold:z.number().int().min(0).default(0)}).strict();
 export const promotion=z.object({label:z.string().min(1).max(100),minimum:quantity,unitPrice:money,startsAt:z.coerce.date(),endsAt:z.coerce.date(),active:z.boolean().default(true)}).strict().refine(b=>b.startsAt<b.endsAt);
+// Checkout and stock adjustment both lock variant rows. Lock them first here too.
+async function ensureVariantUnused(tx:Tx,vid:string) {
+  const item=await tx.variant.findUniqueOrThrow({
+    where:{id:vid},
+    include:{_count:{select:{carts:true,orderItems:true,reservations:true,movements:true}}}
+  });
+  const counts=[item.stock,item.reserved,item.damaged,item.incoming,item.inProduction];
+  invariant(counts.every(value=>value===0),"PRODUCT_IN_USE",
+    "Stock or production is recorded for "+item.sku+". Reconcile inventory first.",409);
+  invariant(!item._count.carts,"PRODUCT_IN_USE","An item is still in a customer’s cart. Remove it from the cart first.",409);
+  invariant(!item._count.orderItems&&!item._count.movements&&!item._count.reservations,
+    "PRODUCT_HISTORY","This SKU has order or inventory history. Archive the product or deactivate the variant instead.",409);
+  const [refs]=await tx.$queryRaw<{used:number}[]>`
+    SELECT EXISTS(SELECT 1 FROM GuestCart WHERE expiresAt>UTC_TIMESTAMP(3) AND JSON_SEARCH(items,'one',${vid}) IS NOT NULL)
+        OR EXISTS(SELECT 1 FROM CheckoutIntent WHERE orderId IS NULL AND expiresAt>UTC_TIMESTAMP(3)
+          AND JSON_SEARCH(snapshot,'one',${vid}) IS NOT NULL) AS used`;
+  invariant(!Number(refs?.used),"PRODUCT_IN_USE","An active guest cart or checkout still contains this SKU.",409);
+}
+
 async function validateMedia(tx:Tx,media:string[]){
  for(const mediaId of [...new Set(media)].sort()){
  await tx.$queryRaw`SELECT id FROM Media WHERE id=${mediaId} FOR UPDATE`;
@@ -71,6 +90,34 @@ export async function catalogRoutes(app:FastifyInstance) {
  app.get("/admin/attributes",async req=>{await identity(req,"products.update");return ok(await db.attribute.findMany(pageArgs(page.parse(req.query))));});
  app.put("/admin/attributes/:id",async req=>{const u=await identity(req,"products.update"),aid=id.parse((req.params as {id:string}).id),b=z.object({name:z.string().min(1).max(100),values:z.array(z.string().max(100)).min(1).max(100)}).strict().parse(req.body);return ok(await db.$transaction(async tx=>{const old=await tx.attribute.findUniqueOrThrow({where:{id:aid}}),row=await tx.attribute.update({where:{id:aid},data:b});await tx.audit.create({data:{actorId:u.id,requestId:req.id,action:"UPDATE",entity:"Attribute",entityId:aid,before:json(old),after:json(row)}});return row;}));});
  app.get("/admin/products",async req=>{await identity(req,"products.update");const q=page.extend({q:z.string().max(100).optional(),status:z.enum(["DRAFT","ACTIVE","INACTIVE","ARCHIVED"]).optional(),categoryId:id.optional()}).parse(req.query);const where={status:q.status,categoryId:q.categoryId,OR:q.q?[{name:{contains:q.q}},{sku:{contains:q.q}}]:undefined};const [rows,total]=await db.$transaction([db.product.findMany({where,...pageArgs(q),include:{slabs:true,variants:true,category:{select:{name:true}}},orderBy:{createdAt:"desc"}}),db.product.count({where})]);return {...ok(rows),meta:{page:q.page,limit:q.limit,total}};});
+ app.delete("/admin/products/:id",async req=>{
+   const user=await identity(req,"products.update"),pid=id.parse((req.params as {id:string}).id);
+   return ok(await db.$transaction(async tx=>{
+     await tx.$queryRaw`SELECT id FROM Product WHERE id=${pid} FOR UPDATE`;
+     const product=await tx.product.findUniqueOrThrow({where:{id:pid},select:{name:true,sku:true}});
+     const variants=await tx.$queryRaw<{id:string}[]>`SELECT id FROM Variant WHERE productId=${pid} ORDER BY id FOR UPDATE`;
+     for (const row of variants) await ensureVariantUnused(tx,row.id);
+     await tx.customerPrice.deleteMany({where:{productId:pid}});
+     await tx.promotion.deleteMany({where:{productId:pid}});
+     await tx.priceSlab.deleteMany({where:{productId:pid}});
+     await tx.variant.deleteMany({where:{productId:pid}});
+     await tx.product.delete({where:{id:pid}});
+     await tx.audit.create({data:{actorId:user.id,requestId:req.id,action:"DELETE",entity:"Product",entityId:pid,
+       before:json({...product,variants:variants.length})}});
+     return {id:pid};
+   }));
+ });
+ app.delete("/admin/variants/:id",async req=>{
+   const user=await identity(req,"products.update"),vid=id.parse((req.params as {id:string}).id);
+   return ok(await db.$transaction(async tx=>{
+     await tx.$queryRaw`SELECT id FROM Variant WHERE id=${vid} FOR UPDATE`;
+     await ensureVariantUnused(tx,vid);
+     const variant=await tx.variant.delete({where:{id:vid}});
+     await tx.audit.create({data:{actorId:user.id,requestId:req.id,action:"DELETE",entity:"Variant",entityId:vid,
+       before:{sku:variant.sku,productId:variant.productId}}});
+     return {id:vid};
+   }));
+ });
  app.post("/admin/products",async req=>{
  const u=await identity(req,"products.create"),{slabs,...b}=product.parse(req.body);
  validateSlabs(slabs,b.moq);invariant(!b.maxQty||b.maxQty>=b.moq,"INVALID_MOQ","Maximum below MOQ");

@@ -1,3 +1,4 @@
+import { MediaThumb } from "./MediaThumb";
 import { useState,useEffect,useId,useRef,type FormEvent,type ReactNode } from "react";
 import { Plus,Trash2,Search,X,ChevronDown,LoaderCircle,AlertCircle } from "lucide-react";
 import { api,record,rows,text,number,strings,localDateTime,errorMessage,query,type RecordData } from "../api";
@@ -67,27 +68,49 @@ export function serializeFields(fields:Field[],value:RecordData):RecordData{
 }
 export function RemotePicker({kind,value,onChange,multiple=false,placeholder}:{kind:Lookup;value:unknown;onChange:(v:unknown)=>void;multiple?:boolean;placeholder?:string}){
  const [search,setSearch]=useState(""),[open,setOpen]=useState(false),[options,setOptions]=useState<RecordData[]>([]),[known,setKnown]=useState<Record<string,string>>({}),[loading,setLoading]=useState(false),[error,setError]=useState("");
+ const [pickPage,pick]=useState(1),[lastPage,pages]=useState(1)
+ const [assets,cacheAssets]=useState<Record<string,RecordData>>({})
  const ref=useRef<HTMLDivElement>(null);
  const selected=multiple?strings(value):text(value)?[text(value)]:[];
  const key=selected.join(",");
  useEffect(()=>{
  const ids=key.split(",").filter(Boolean);
  const missing=ids.filter(x=>!known[x]);if(!missing.length)return;
- const c=new AbortController();Promise.all(missing.slice(0,30).map(async item=>{try{const response=await api.get<RecordData[]>(query("/admin/lookups/"+kind,{selected:item,limit:1}),c.signal);return [item,text(response.data[0]?.label,item)] as const;}catch{return [item,item] as const;}})).then(pairs=>{if(!c.signal.aborted)setKnown(v=>({...v,...Object.fromEntries(pairs)}));});
+ const c=new AbortController();Promise.all(missing.slice(0,30).map(async item=>{try{const response=await api.get<RecordData[]>(query("/admin/lookups/"+kind,{selected:item,limit:1}),c.signal);const asset=response.data[0];if(kind==="media"&&asset&&!c.signal.aborted)cacheAssets(v=>({...v,[item]:asset}));return [item,text(response.data[0]?.label,item)] as const;}catch{return [item,item] as const;}})).then(pairs=>{if(!c.signal.aborted)setKnown(v=>({...v,...Object.fromEntries(pairs)}));});
  return ()=>c.abort();
  // A selected value may be prefilled by an editor; labels are cached until the picker changes.
  },[key,kind]);
  useEffect(()=>{
  if(!open)return;
  const controller=new AbortController();setLoading(true);setError("");
- const timer=setTimeout(()=>{const isId=/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(search);api.get<RecordData[]>(query("/admin/lookups/"+kind,{q:isId?undefined:search,selected:isId?search:undefined,limit:20}),controller.signal).then(r=>{setOptions(r.data);setKnown(v=>({...v,...Object.fromEntries(r.data.map(x=>[text(x.id),text(x.label)]))}));}).catch(e=>{if(!controller.signal.aborted)setError(errorMessage(e));}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});},160);
+ const timer=setTimeout(()=>{const isId=/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(search);api.get<RecordData[]>(query("/admin/lookups/"+kind,{q:isId?undefined:search,selected:isId?search:undefined,limit:20,page:kind==="media"?pickPage:1}),controller.signal).then(r=>{if(controller.signal.aborted)return;setOptions(r.data);if(kind==="media"){pages(Math.max(1,Math.ceil((r.meta?.total??r.data.length)/20)));cacheAssets(v=>({...v,...Object.fromEntries(r.data.map(item=>[text(item.id),item]))}));}setKnown(v=>({...v,...Object.fromEntries(r.data.map(x=>[text(x.id),text(x.label)]))}));}).catch(e=>{if(!controller.signal.aborted)setError(errorMessage(e));}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});},160);
  return()=>{clearTimeout(timer);controller.abort();};
- },[kind,search,open]);
+ },[kind,search,open,pickPage]);
  useEffect(()=>{const close=(event:PointerEvent)=>{if(!ref.current?.contains(event.target as Node))setOpen(false);};document.addEventListener("pointerdown",close);return()=>document.removeEventListener("pointerdown",close);},[]);
  return <div className="picker" ref={ref}>
- {selected.length>0&&<div className="selected-values">{selected.map(item=><span className="selection-chip" key={item}>{known[item]??item.slice(0,8)}<button type="button" aria-label={"Remove "+(known[item]??item)} onClick={()=>onChange(multiple?selected.filter(x=>x!==item):"")}><X size={13}/></button></span>)}</div>}
- <div className="picker-control"><Search size={15}/><input value={search} onChange={e=>{setSearch(e.target.value);setOpen(true);}} onFocus={()=>setOpen(true)} placeholder={placeholder??"Search "+kind+"…"} aria-label={"Search "+kind} onKeyDown={e=>{if(e.key==="Escape"){setOpen(false);e.stopPropagation();}}}/><button type="button" className="icon-button" aria-label="Show options" onClick={()=>setOpen(v=>!v)}><ChevronDown size={16}/></button></div>
- {open&&<div className="picker-options" role="listbox">{loading?<div className="picker-message">Searching…</div>:error?<div className="picker-message error-text">{error}</div>:options.length===0?<div className="picker-message">No matching records</div>:options.map(item=><button type="button" role="option" aria-selected={selected.includes(text(item.id))} key={text(item.id)} onClick={()=>{const id=text(item.id);onChange(multiple?[...new Set([...selected,id])]:id);setOpen(false);setSearch("");}}><strong>{text(item.label)}</strong><small>{text(item.description)} {text(item.status)}</small></button>)}</div>}
+ {selected.length>0&&<div className="selected-values">{selected.map(item=><span className="selection-chip" key={item}>{kind==="media"&&assets[item]&&<MediaThumb item={assets[item]}/>}<span>{known[item]??item.slice(0,8)}</span><button type="button" aria-label={"Remove "+(known[item]??item)} onClick={()=>onChange(multiple?selected.filter(x=>x!==item):"")}><X size={13}/></button></span>)}</div>}
+ <div className="picker-control"><Search size={15}/><input value={search} onChange={e=>{pick(1);setSearch(e.target.value);setOpen(true);}} onFocus={()=>setOpen(true)} placeholder={placeholder??(kind==="media"?"Search name or extension…":"Search "+kind+"…")} aria-label={"Search "+kind} onKeyDown={e=>{if(e.key==="Escape"){setOpen(false);e.stopPropagation();}}}/><button type="button" className="icon-button" aria-label="Show options" onClick={()=>setOpen(v=>!v)}><ChevronDown size={16}/></button></div>
+ {open&&<div className={"picker-options"+(kind==="media"?" libraryPicker":"")} role={kind==="media"?"group":"listbox"}>
+   {loading?<div className="picker-message">Searching…</div>:error?<div className="picker-message error-text">{error}</div>:
+    options.length===0?<div className="picker-message">No matching records</div>:options.map(item=>{
+      const choose=()=>{const id=text(item.id);onChange(multiple?[...new Set([...selected,id])]:id);setOpen(false);setSearch("");pick(1);}
+      const chosen=selected.includes(text(item.id))
+      return kind==="media"
+        ? <div className="pickAsset" key={text(item.id)}>
+            <MediaThumb item={item}/>
+            <button type="button" aria-pressed={chosen} onClick={choose}>
+              <strong>{text(item.label)}</strong>
+              <small>{text(item.description)} · {text(item.status)} · {text(item.id).slice(0,8)}</small>
+            </button>
+          </div>
+        : <button type="button" role="option" aria-selected={chosen} key={text(item.id)} onClick={choose}><strong>{text(item.label)}</strong><small>{text(item.description)} {text(item.status)}</small></button>
+    })}
+   {kind==="media"&&lastPage>1&&<div className="libraryPages">
+     <button type="button" disabled={pickPage<=1||loading} onClick={()=>pick(p=>p-1)}>Previous</button>
+     <span>{pickPage} / {lastPage}</span>
+     <button type="button" disabled={pickPage>=lastPage||loading} onClick={()=>pick(p=>p+1)}>Next</button>
+   </div>}
+ </div>}
  </div>;
 }
 export function FieldControl({field:f,value,onChange,allValues}:{field:Field;value:unknown;onChange:(value:unknown)=>void;allValues:RecordData}){

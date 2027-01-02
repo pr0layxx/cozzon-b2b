@@ -11,6 +11,7 @@ const defaults:Record<string,string>={verify:"Your verification token is {{token
 defaults.artwork="Artwork for order {{order}} is {{status}}. Log in to review.";
 defaults.production="Your order {{order}} is now at the {{stage}} production stage.";
 defaults.lowStock="Inventory alert: {{sku}} has {{available}} units available.";
+defaults.callback="New callback request from {{section}}\nName: {{name}}\nPhone: {{phone}}\nProduct: {{product}}\nReceived: {{received}}\nReference: {{reference}}";
 defaults.enquiry="New enquiry from {{name}} ({{email}}): {{reason}}";
 defaults.followup="Follow up with {{name}} ({{email}}) at {{followUp}}.";
 export async function email(payload:unknown,jobId?:string){
@@ -22,7 +23,7 @@ export async function email(payload:unknown,jobId?:string){
  const s=await settings();
  const template=s.templates[b.template]??defaults[b.template];if(!template)throw new Error("Template missing");
  const text=template.replace(/\{\{([a-zA-Z]+)\}\}/g,(_m,key:string)=>b.variables[key]??"");
- const result=await transporter.sendMail({from:env.SMTP_FROM,to:b.to,subject:s.brand+" "+b.template,text,attachments:b.attachment?[{path:safePath(b.attachment)}]:undefined});
+ const result=await transporter.sendMail({from:env.SMTP_FROM,to:b.to,subject:s.brand+" "+(b.template==="callback"?"Callback request - "+b.variables.section:b.template),text,attachments:b.attachment?[{path:safePath(b.attachment)}]:undefined});
  if(!env.SMTP_HOST&&env.NODE_ENV!=="production"){
  const folder=safePath("dev-mail");await mkdir(folder,{recursive:true});
  const {writeFile}=await import("node:fs/promises");

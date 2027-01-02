@@ -16,6 +16,7 @@ export const env = z.object({
   PAYMENT_MODE: z.enum(["development","razorpay"]).default("development"),
   RAZORPAY_KEY_ID: z.string().optional(), RAZORPAY_KEY_SECRET: z.string().optional(),
   RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
+  GOOGLE_PLACES_API_KEY: z.string().trim().optional(),
   SMTP_HOST: z.string().optional(), SMTP_PORT: z.coerce.number().default(587),
   SMTP_USER: z.string().optional(), SMTP_PASSWORD: z.string().optional(), SMTP_FROM: z.string()
 }).superRefine((v,c) => {

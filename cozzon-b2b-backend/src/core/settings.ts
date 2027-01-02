@@ -2,6 +2,8 @@ import { z } from "zod";
 import { db,json } from "./db.js";
 import { invariant } from "./http.js";
 export const settingsSchema=z.object({
+ googleReviewsEnabled:z.boolean().default(false),
+ googlePlaceId:z.string().trim().regex(/^(?:[A-Za-z0-9_-]{8,512})?$/).default(""),
  previewWhenEmpty:z.boolean().default(true),
  headline:z.string().max(55).default("Bulk apparel."),
  headlineAccent:z.string().max(55).default("Your brand."),
@@ -50,10 +52,12 @@ export const settingsSchema=z.object({
  bookingBreaks:z.array(z.object({day:z.number().int().min(0).max(6),startMinute:z.number().int().min(0).max(1439),endMinute:z.number().int().min(1).max(1440)}).refine(w=>w.startMinute<w.endMinute)).max(50).default([]),
  bookingCancellationMinutes:z.number().int().min(0).max(10080).default(0),
  bookingReminderMinutes:z.array(z.number().int().min(5).max(10080)).max(5).default([1440]),
- guestBooking:z.boolean().default(true), invoicePrefix:z.string().regex(/^[A-Z0-9-]{1,15}$/).default("CZ"),
+ guestBooking:z.boolean().default(true), invoiceBankDetails:z.string().trim().max(200).default(""),
+ invoiceUpi:z.string().trim().max(90).refine(v=>!v||/^[a-z0-9._-]+@[a-z0-9.-]+$/i.test(v),"Enter a valid UPI ID").default(""),
+ invoicePrefix:z.string().regex(/^[A-Z0-9-]{1,15}$/).default("CZ"),
  paymentMethods:z.array(z.enum(["ONLINE","BANK_TRANSFER"])).min(1).max(2).default(["ONLINE","BANK_TRANSFER"]),
  templates:z.record(z.string(),z.string().max(10000)).default({}), socialLinks:z.record(z.string(),z.string().url().refine(v=>v.startsWith("https://")||v.startsWith("http://"))).default({})
-}).strict().refine(s=>s.startHour<s.endHour,{message:"Working hours invalid"}).refine(s=>new Set(s.shippingRules.map(r=>r.priority)).size===s.shippingRules.length,{message:"Shipping rule priorities must be unique"}).refine(s=>s.bookingWindows.every((a,i)=>!s.bookingWindows.some((b,j)=>i!==j&&a.day===b.day&&a.startMinute<b.endMinute&&b.startMinute<a.endMinute)),{message:"Booking windows overlap"});
+}).strict().refine(s=>!s.googleReviewsEnabled || !!s.googlePlaceId,{message:"Enter the Google Place ID first"}).refine(s=>s.startHour<s.endHour,{message:"Working hours invalid"}).refine(s=>new Set(s.shippingRules.map(r=>r.priority)).size===s.shippingRules.length,{message:"Shipping rule priorities must be unique"}).refine(s=>s.bookingWindows.every((a,i)=>!s.bookingWindows.some((b,j)=>i!==j&&a.day===b.day&&a.startMinute<b.endMinute&&b.startMinute<a.endMinute)),{message:"Booking windows overlap"});
 export type Settings=z.infer<typeof settingsSchema>;
 let cache:{expires:number;value:Settings}|undefined;
 export async function settings(fresh=false) {

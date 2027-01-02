@@ -1,0 +1,127 @@
+.libraryThumb, .picker-options button.libraryThumb, .queuePhoto {
+  display: grid;
+  position: relative;
+  place-items: center;
+  width: 64px;
+  min-width: 64px;
+  height: 64px;
+  padding: 0;
+  object-fit: cover;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: var(--color-background);
+  color: var(--color-text-secondary);
+}
+.libraryThumb img { width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
+.libraryThumb .libraryPlay { position: absolute; color: white; filter: drop-shadow(0 1px 2px #000b); pointer-events: none; }
+.libraryPreview { display: grid; place-items: center; background: var(--color-background); min-height: 140px; }
+.libraryPreview :is(img,video) { display: block; max-height: 64dvh; object-fit: contain; border-radius: 0; max-width: 100%; }
+.mediaIdentity, .pickAsset, .mediaQueueList li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  text-align: left;
+}
+.mediaIdentity > div, .mediaQueueList li > div { flex: 1; min-width: 0; }
+.mediaIdentity strong, .mediaIdentity small, .mediaQueueList strong, .mediaQueueList small,
+.libraryPicker strong, .libraryPicker small, .selection-chip span {
+  display: block;
+  white-space: normal;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.mediaIdentity small, .mediaQueueList small:not(.error-text), .libraryPicker small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  margin-top: 3px;
+  font-weight: 400;
+}
+.mediaIdentity strong { font-size: 14px; font-weight: 600; }
+.mediaIdentity { min-width: 215px; }
+.mediaLibrary .libraryActions { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; justify-content: flex-end; }
+.mediaLibrary .libraryActions button { gap: 5px; min-height: 35px; }
+.mediaLibrary td { padding-block: 11px; }
+.mediaLibrary .libraryActions .icon-button:hover:not(:disabled) { color: var(--color-error); }
+.mediaQueueList { padding: 0; margin: 0; list-style: none; max-height: 44dvh; overflow: auto; }
+.mediaQueueList li { padding-block: 10px; border-bottom: 1px solid var(--color-border); }
+.mediaQueueList progress { width: 100%; height: 6px; accent-color: var(--color-primary); }
+.uploadOk { color: var(--color-success); }
+.mediaQueue .file-drop input { width: 100%; }
+.mediaQueue .file-drop { overflow-wrap: anywhere; }
+.picker .libraryPicker { max-height: min(345px,42dvh); }
+.pickAsset { padding: 7px; gap: 6px; border-bottom: 1px solid var(--color-border); }
+.pickAsset > button:last-child { flex: 1; align-items: flex-start; min-width: 0; padding: 4px; }
+.pickAsset:hover, .pickAsset:focus-within { background: var(--color-soft); }
+.picker-options .libraryPages { display: flex; align-items: center; justify-content: space-between; position: sticky; bottom: 0; background: var(--color-surface); }
+.picker-options .libraryPages button { width: auto; color: var(--color-primary); padding: 12px 8px; }
+.picker-options .libraryPages span { white-space: nowrap; }
+.picker .selection-chip:has(.libraryThumb) { display: inline-flex; max-width: 100%; padding: 4px; gap: 8px; }
+.picker .selection-chip .libraryThumb { padding: 0; flex-shrink: 0; }
+.mediaQueue .form-footer { flex-wrap: wrap; }
+@media (max-width: 1050px) {
+  .mediaLibrary .data-table, .mediaLibrary tbody { display: block; width: 100%; min-width: 0; }
+  .mediaLibrary thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .mediaLibrary tbody tr { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: start; padding: 14px; gap: 12px; border-top: 1px solid var(--color-border); }
+  .mediaLibrary tbody tr td { width: auto; min-width: 0; max-width: 100%; padding: 0; border: 0; white-space: normal; }
+  .mediaLibrary td:last-child { grid-column: 1 / -1; }
+  .mediaLibrary .libraryActions { justify-content: flex-start; }
+  .mediaLibrary .mediaIdentity { min-width: 0; }
+  .mediaLibrary .table-controls, .mediaLibrary .search-input { min-width: 0; max-width: 100%; flex: 1; }
+  .mediaLibrary .search-input input { min-width: 0; }
+}
+@media (max-width: 440px) {
+  .mediaLibrary tbody tr { grid-template-columns: minmax(0,1fr); }
+  .mediaLibrary .libraryActions button { font-size: 12px; padding: 6px 8px; }
+  .mediaLibrary .libraryActions button svg:not(.icon-button svg) { display: none; }
+}
+
+.mediaQueue[data-gallery=true] li input[type=text] {
+  width: 100%;
+  min-width: 0;
+  margin-block: 6px 2px;
+  font-size: 13px;
+  padding: 8px;
+}
+.galleryReorder { display: grid; gap: 2px; }
+.galleryReorder button { width: 34px; height: 34px; }
+.gallerySaved { color: var(--color-primary); margin: 0; font-weight: 600; }
+.mediaQueue[data-gallery=true] .error-banner { color: var(--color-error); overflow-wrap: anywhere; }
+@media (max-width: 540px) {
+  .mediaQueue[data-gallery=true] li { display: grid; grid-template-columns: 64px minmax(0,1fr) auto; gap: 8px; }
+  .mediaQueue[data-gallery=true] li div:first-of-type { grid-column: 2 / -1; }
+  .mediaQueue[data-gallery=true] li .galleryReorder { grid-column: 2; display: flex; gap: 8px; }
+  .mediaQueue[data-gallery=true] li > button { grid-column: 3; }
+}
+
+.mediaQueue[data-gallery=true] { gap: 13px; }
+.mediaQueue[data-gallery=true] .file-drop {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 9px;
+  color: var(--color-primary);
+  padding: 18px 12px;
+}
+.mediaQueue[data-gallery=true] .file-drop span {
+  width: 100%;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+.mediaQueue[data-gallery=true] .file-drop input[type=file] {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  opacity: 0;
+  height: 100%;
+}
+.mediaQueue[data-gallery=true] .file-drop:focus-within { outline: 2px solid var(--color-primary); }
+.mediaQueue[data-gallery=true] .queueInfo { max-width: none; width: auto; flex: 1; }
+.mediaQueue[data-gallery=true] .queueInfo > strong { overflow-wrap: anywhere; white-space: normal; }
+.mediaQueue[data-gallery=true] .queueInfo input[type=text] { max-width: none; }
+.mediaQueue[data-gallery=true] [aria-invalid=true] { border-color:var(--color-error); }
+.mediaQueue[data-gallery=true] .check-label { display: flex; align-items: center; gap: 10px; }
+.mediaQueue[data-gallery=true] .form-footer { padding-top: 10px; }

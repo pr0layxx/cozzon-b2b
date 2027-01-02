@@ -1,0 +1,197 @@
+.workshopGallery {
+  background: var(--color-background);
+  padding-block: clamp(24px, 3vw, 46px);
+  scroll-margin-top: 86px;
+  text-align: center;
+}
+.workshopGallery > .wrap { max-width: 1088px; }
+.galleryHeading {
+  position: relative;
+  margin: 0 0 clamp(12px, 1.2vw, 18px);
+  padding-bottom: clamp(14px, 1.35vw, 20px);
+  border-bottom: 1px solid var(--color-primary);
+  text-align: left;
+}
+/* A short running stitch finishes the divider like a garment seam. */
+.galleryHeading::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  right: 0;
+  width: 56px;
+  height: 1px;
+  background: repeating-linear-gradient(to left, var(--color-primary) 0 6px, var(--color-background) 6px 10px);
+}
+.galleryHeading h2 {
+  margin: 0;
+  color: var(--color-primary);
+  font-size: clamp(24px, 2.25vw, 34px);
+  font-weight: 650;
+  line-height: 1.17;
+  letter-spacing: -.04em;
+}
+.galleryHeading p {
+  margin: 6px 0 0;
+  color: var(--color-text-secondary);
+  font-size: clamp(13px, 1.05vw, 16px);
+  line-height: 1.45;
+}
+.galleryPage { min-height: 55vh; }
+.galleryGrid {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(var(--gallery-columns),minmax(0,1fr));
+  gap: var(--gallery-gap);
+  background: var(--color-surface);
+}
+.galleryTile {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--gallery-ratio);
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--color-background);
+  cursor: pointer;
+  scroll-margin-block: 96px;
+}
+.galleryTile img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  transition: transform var(--hover-time) ease;
+}
+.galleryTile:focus-visible {
+  outline: 3px solid var(--color-surface);
+  outline-offset: -5px;
+}
+.galleryTile .tilePlay {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%,-50%);
+  width: 32px;
+  height: 32px;
+  color: var(--color-text-inverse);
+  stroke-width: 1;
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / .28));
+  pointer-events: none;
+}
+.tileUnavailable { display: block; height: 100%; background: var(--color-secondary); }
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  .galleryTile:hover img { transform: scale(var(--hover-scale)); }
+}
+@media (max-width:767px) {
+  .galleryTile .tilePlay { width: 23px; height: 23px; }
+}
+.galleryShine {
+  /* 130% of each grid dimension. Moving half its size carries the entire
+     bright band past both corners, including on tall phone grids. */
+  position: absolute;
+  inset: -15%;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  background: linear-gradient(var(--shine-angle),
+    transparent calc(50% - var(--shine-half)),
+    rgb(255 255 255 / .16) calc(50% - var(--shine-half) * .55),
+    rgb(255 255 255 / .48) calc(50% - var(--shine-half) * .14),
+    white 50%,
+    rgb(255 255 255 / .48) calc(50% + var(--shine-half) * .14),
+    rgb(255 255 255 / .16) calc(50% + var(--shine-half) * .55),
+    transparent calc(50% + var(--shine-half)));
+}
+.galleryShine.sweeping {
+  will-change: transform, opacity;
+  animation: workshopSweep var(--shine-duration) linear var(--shine-delay) both;
+}
+@keyframes workshopSweep {
+  0% { transform: translate3d(-44%,-44%,0); opacity: 0; }
+  10%,90% { opacity: var(--shine-intensity); }
+  100% { transform: translate3d(44%,44%,0); opacity: 0; }
+}
+.workshopGallery .galleryMore {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 18px;
+  border-bottom: 1px solid currentColor;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--color-primary);
+  text-decoration: none;
+}
+.galleryMore svg { width: 18px; height: 18px; }
+.galleryLoading { height: 4px; margin: 24px auto; width: 80px; background: var(--color-border); }
+
+dialog.mediaViewer[open] {
+  animation: none;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  overflow: hidden;
+  background: black;
+  color: white;
+  display: grid;
+  place-items: center;
+  touch-action: pinch-zoom;
+  -webkit-user-select: none;
+  overscroll-behavior: contain;
+}
+dialog.mediaViewer::backdrop { background: black; }
+.mediaViewer :is(img,video) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+.mediaViewer button {
+  position: absolute;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 10px;
+  background: transparent;
+  color: white;
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / .6));
+}
+.mediaViewer button:focus-visible { outline: 2px solid white; outline-offset: -3px; }
+.mediaViewer .viewerClose { right: 10px; top: max(10px,env(safe-area-inset-top)); z-index: 1; }
+.mediaViewer .viewerPrev { left: 4px; top: calc(50% - 24px); }
+.mediaViewer .viewerNext { right: 4px; top: calc(50% - 24px); }
+.mediaViewer .reelToggle { inset: 0; width: 100%; height: 100%; }
+.mediaViewer .reelToggle svg { width: 44px; height: 44px; }
+.mediaViewer .reelSound, .mediaViewer .reelPause { bottom: max(12px,env(safe-area-inset-bottom)); right: 10px; }
+.mediaViewer .reelPause { left: 10px; right: auto; }
+.mediaViewer p { color: white; }
+.mediaViewer progress {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  height: 3px;
+  appearance: none;
+  border: 0;
+  background: rgb(255 255 255 / .32);
+  color: white;
+}
+.mediaViewer progress::-webkit-progress-bar { background: transparent; }
+.mediaViewer progress::-webkit-progress-value { background: white; }
+.mediaViewer progress::-moz-progress-bar { background: white; }
+@media (prefers-reduced-motion: reduce) {
+  .galleryShine { display: none; }
+  .workshopGallery *, .mediaViewer button { transition: none; }
+}

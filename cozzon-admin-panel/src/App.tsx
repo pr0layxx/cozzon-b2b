@@ -7,7 +7,7 @@ import {errorMessage} from "./api";
 import {ProductsPage,CategoriesPage,AttributesPage,InventoryPage} from "./pages/catalog";
 import {OrdersPage,PaymentsPage,InvoicesPage,CustomersPage} from "./pages/commerce";
 import {CustomisationsPage,ProductionPage,ArtworkPage} from "./pages/production";
-import {BookingsPage,LeadsPage} from "./pages/sales";
+import {BookingsPage,LeadsPage,CallbacksPage} from "./pages/sales";
 import {ContentPage,FeedbackPage,MediaPage} from "./pages/content";
 import {SettingsPage} from "./pages/settings";
 import {Overview,Reports} from "./pages/reports";
@@ -34,6 +34,7 @@ const groups:[string,Route[]][]=[
  ["production","Production",Factory,ProductionPage,"production.manage","customisations.manage"]]],
  ["Sales",[
  ["print-quotes","Custom print quotes",Paintbrush,PrintQuotesPage,"crm.manage"],
+ ["callbacks","Call requests",Contact,CallbacksPage,"crm.manage"],
  ["leads","Leads",Contact,LeadsPage,"crm.manage"],
  ["bookings","Bookings",CalendarDays,BookingsPage,"bookings.manage"]]],
  ["Website",[

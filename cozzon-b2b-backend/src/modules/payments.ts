@@ -230,7 +230,8 @@ export async function paymentRoutes(app:FastifyInstance) {
  const external=await adapter.fetchPayment(b.providerPayment);
  invariant(external.id===b.providerPayment&&external.order_id===b.providerOrder&&external.status==="captured","PAYMENT_UNVERIFIED","Payment has not been captured",409);
  await db.$transaction(tx=>capture(tx,external.order_id,external.id,external.amount,external.currency));
- return ok({status:"CAPTURED",orderId:p?.orderId??pending!.id});
+ const orderId=p?.orderId??(await db.checkoutIntent.findUniqueOrThrow({where:{id:pending!.id}})).orderId;
+ return ok({status:"CAPTURED",orderId});
  });
  app.post("/admin/payments/manual",async req=>{
  const u=await identity(req,"payments.record"),b=z.object({orderId:id,amount:z.number().int().positive(),reference:z.string().min(3).max(100),reason:z.string().min(3).max(500)}).strict().parse(req.body);

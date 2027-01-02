@@ -1,3 +1,5 @@
+import { GoogleReviews } from './GoogleReviews'
+import { Gallery } from './gallery/Gallery'
 import { StrictMode, useEffect, useState, useRef, useCallback, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -49,6 +51,8 @@ import '@fontsource-variable/manrope/index.css'
 import '../../cozzon-theme/theme.css'
 import '../../cozzon-theme/browser'
 import './style.css'
+import { TrustedBrandsSection, type Client } from './TrustedBrandsSection'
+import { StoreFooter, StorePage, useStorePages } from './StoreFooter'
 import { PrintQuote } from './PrintQuote'
 
 const types = ['T-shirts', 'Polo shirts', 'Hoodies', 'Sweatshirts']
@@ -94,11 +98,12 @@ function Modal({
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const box = ref.current!
+    const previousOverflow = document.body.style.overflow
     box.showModal()
     document.body.style.overflow = 'hidden'
     return () => {
       box.close()
-      document.body.style.overflow = ''
+      document.body.style.overflow = previousOverflow
     }
   }, [])
   return (
@@ -134,26 +139,85 @@ function fabricWeight(attributes?: Row) {
     .trim()
   return value && Number(value) !== 0 ? 'GSM: ' + value : ''
 }
-function dialNumber(phone?: string) {
-  const number = String(phone || '').replace(/[^0-9+]/g, '')
-  return /^\+?\d{7,15}$/.test(number) ? number : ''
-}
-function OrderCall({ phone, open, label = 'Call us', icon: CallIcon = PhoneCall, className = 'outline orderCall' }: any) {
-  const number = dialNumber(phone)
-  const content = (
-    <>
+function OrderCall({ onClick, label = 'Request a call', icon: CallIcon = PhoneCall, className = 'outline orderCall' }: {
+  onClick: () => void
+  label?: string
+  icon?: typeof PhoneCall
+  className?: string
+}) {
+  return (
+    <button type="button" className={className} aria-haspopup="dialog" onClick={onClick}>
       <CallIcon aria-hidden="true" />
       {label}
-    </>
-  )
-  return number ? (
-    <a className={className} href={'tel:' + number} title={phone}>
-      {content}
-    </a>
-  ) : (
-    <button className={className} onClick={() => open('phone')}>
-      {content}
     </button>
+  )
+}
+
+type CallContext = { section: string; placement?: string; product?: string }
+
+// A sticky call button can be used while the buyer is reading any section.
+function currentSection() {
+  const middle = window.innerHeight / 2
+  const visible = Array.from(document.querySelectorAll('main section, footer')).find(element => {
+    const rect = element.getBoundingClientRect()
+    return rect.top <= middle && middle < rect.bottom
+  })
+  if (!visible) return
+  const sections: Record<string, string> = {
+    shop: 'Catalogue', custom: 'Custom printing', samples: 'Samples',
+    work: 'Client network', reviews: 'Reviews'
+  }
+  if (visible.matches('footer')) return 'Footer'
+  if (visible.matches('.hero')) return 'Hero'
+  return visible.getAttribute('data-call-section') || sections[visible.id]
+}
+
+function CallbackForm({ context, close }: { context: CallContext; close: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [sent, setSent] = useState(false)
+  const attempt = useRef({ details: '', key: '' })
+
+  return (
+    <Modal title={sent ? 'Callback requested' : 'Request a call'} close={close}>
+      {sent ? (
+        <div className="stack" role="status">
+          <p>Thanks! Our team will call you shortly to discuss your requirements.</p>
+          <button className="primary" onClick={close}>Done</button>
+        </div>
+      ) : (
+        <form className="callbackForm" onSubmit={async event => {
+          event.preventDefault()
+          if (busy) return
+          const form = new FormData(event.currentTarget)
+          const name = String(form.get('name') || '').trim()
+          const phone = String(form.get('phone') || '').trim()
+          if (!name) return setError('Please enter your name.')
+          if (!/^\+?[0-9 ()-]+$/.test(phone) || !/^\+?\d{7,15}$/.test(phone.replace(/[ ()-]/g, ''))) {
+            return setError('Enter a phone number with 7 to 15 digits, including the country code if needed.')
+          }
+          setBusy(true)
+          setError('')
+          try {
+            const body = { name, phone, ...context }
+            const details = JSON.stringify(body)
+            if (details !== attempt.current.details) attempt.current = { details, key: crypto.randomUUID() }
+            await api('/callback-requests', body, 'POST', attempt.current.key)
+            setSent(true)
+          } catch (reason) {
+            setError(reason instanceof Error ? reason.message : 'Could not send your request. Please try again.')
+          } finally {
+            setBusy(false)
+          }
+        }}>
+          <p>Request for <strong>{context.section}{context.product && ' · ' + context.product}</strong></p>
+          <label>Your name<input name="name" autoComplete="name" required maxLength={100} disabled={busy} /></label>
+          <label>Phone number<input name="phone" type="tel" autoComplete="tel" placeholder="+91 98765 43210" required maxLength={30} disabled={busy} /></label>
+          {error && <p role="alert">{error}</p>}
+          <button className="primary" disabled={busy}><PhoneCall />{busy ? 'Sending…' : 'Request a call'}</button>
+        </form>
+      )}
+    </Modal>
   )
 }
 function Product({ p, initial, buy, call, prices, liked, toggleSaved }: any) {
@@ -228,7 +292,7 @@ function Product({ p, initial, buy, call, prices, liked, toggleSaved }: any) {
             ))}
           </div>
         ) : (
-          <p>Call us to place this order.</p>
+          <p>Request a call to place this order.</p>
         )}
         <h3>
           Colour <small>{chosen}</small>
@@ -301,7 +365,7 @@ function Product({ p, initial, buy, call, prices, liked, toggleSaved }: any) {
         )}
         <div className="sum">
           <b>{calc.total} pieces</b>
-          <strong>{show ? currency(calc.subtotal) : 'Call us'}</strong>
+          <strong>{show ? currency(calc.subtotal) : 'Price on request'}</strong>
         </div>
         <small>
           {calc.issue ||
@@ -377,13 +441,30 @@ function clientLink(value: unknown) {
 }
 const initialSession = restore().catch(() => {})
 
+
+async function loadClients() {
+  const clients: Client[] = []
+  for (let page = 1; ; page++) {
+    const batch: Row[] = await api('/content/PORTFOLIO?limit=100&page=' + page)
+    for (const entry of batch) {
+      const logo = entry.body?.imageId || entry.body?.logoId
+      const website = clientLink(entry.body?.website || entry.body?.url)
+      if (typeof logo === 'string' && logo.trim()) {
+        clients.push({ id: entry.id, name: entry.title, logo, website })
+      }
+    }
+    if (batch.length < 100) return clients
+  }
+}
+
 function Shop() {
+  const inkCompleted = useRef(false)
   const [config, setConfig] = useState<Row>(fallback),
     [list, products] = useState<Row[]>([]),
     [cats, categories] = useState<Row[]>([]),
     [loaded, resolve] = useState(false),
     [online, status] = useState(false)
-  const [portfolio, work] = useState<Row[]>([]),
+  const [portfolio, work] = useState<Client[]>([]),
     [reviews, feedback] = useState<Row[]>([])
   const [slide, change] = useState(0),
     [panel, setPanel] = useState(''),
@@ -409,9 +490,12 @@ function Shop() {
     isSample(sample)
     account('checkout')
   }
-  const close = () => open('')
+  const close = useCallback(() => open(''), [open])
+  const {page, home} = useStorePages(config.brand, close)
+  const [placedOrder, setPlacedOrder] = useState<string>()
   const account = async (target = 'account') => {
     await initialSession
+    setPlacedOrder(undefined)
     next(target)
     open(active() ? target : 'login')
   }
@@ -426,13 +510,12 @@ function Shop() {
           previous.map((entry) => ({ ...entry, p: current.get(entry.p.id) ?? entry.p })),
         )
         status(true)
-        document.title = s.brand + ' | Bulk apparel'
         if (s.faviconMediaId)
           document.querySelector<HTMLLinkElement>('link[rel=icon]')!.href = media(s.faviconMediaId)
       })
       .catch(() => status(false))
       .finally(() => resolve(true))
-    api('/content/PORTFOLIO')
+    loadClients()
       .then(work)
       .catch(() => {})
     api('/content/TESTIMONIAL')
@@ -465,7 +548,7 @@ function Shop() {
   }, [message])
   const qty = bag.reduce((a, e) => a + quote(e.p, e.counts).total, 0)
   const browse = (key = 'All', liked = false, q = '') => {
-    open('')
+    home()
     select(key)
     only(liked)
     searchFor(q)
@@ -505,7 +588,7 @@ function Shop() {
       className="brand"
       aria-label="Home"
       onClick={() => {
-        close()
+        home()
         window.scrollTo(0, 0)
       }}
     >
@@ -513,12 +596,35 @@ function Shop() {
       <img className="mobile" src="/images/icon.png" alt="" />
     </button>
   )
-  const callButton = <OrderCall className="primary phoneOrder" phone={config.contactPhone} open={open} />
-  const orderCall = <OrderCall phone={config.contactPhone} open={open} />
+  const labelling = useRef<HTMLElement>(null)
+  const [showingLabellingCall, setShowingLabellingCall] = useState(false)
+  useEffect(() => {
+    const button = labelling.current?.querySelector('.labellingCall')
+    if (!button || !window.IntersectionObserver) return
+    const observer = new IntersectionObserver(([entry]) => {
+      setShowingLabellingCall(entry.isIntersecting)
+    })
+    observer.observe(button)
+    return () => observer.disconnect()
+  }, [page])
+
+  const [callback, requestCall] = useState<CallContext>()
+  const callButton = (section: string) => (
+    <OrderCall className="primary phoneOrder" onClick={() => {
+      const area = section === 'Header' || section === 'Mobile bar' ? currentSection() : undefined
+      requestCall(area ? { section: area, placement: section } : { section })
+    }} />
+  )
+  const orderCall = (section: string, product?: string) => (
+    <OrderCall onClick={() => requestCall({ section, product })} />
+  )
   const jump = (id: string) => {
-    toggle(false)
-    document.getElementById(id)?.scrollIntoView()
+    home()
+    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView())
   }
+  const [googleReady,setGoogleReady] = useState(false)
+  const showReviews = config.testimonialsVisible !== false && reviews.length > 0
+  const reviewTarget = googleReady ? 'google-reviews' : 'reviews'
   const menuItems = (
     <>
       <button onClick={() => browse()}>All products</button>
@@ -539,6 +645,16 @@ function Shop() {
       !!item.variants.some((v: Row) => item.madeToOrder || v.available > 0),
   )
   const custom = () => jump('custom')
+  const actions = {
+    config,
+    callback: () => requestCall({ section: 'Footer' }),
+    email: config.supportEmail && !config.supportEmail.endsWith('@example.com') ? config.supportEmail : '',
+    browse: () => browse(),
+    samples: () => jump('samples'),
+    quote: () => open('bulkPrint'),
+    contact: () => open('help'),
+    orders: () => account('orders'),
+  }
   return (
     <>
       {config.storeNotice && (
@@ -563,8 +679,8 @@ function Shop() {
             {config.portfolioVisible !== false && portfolio.length > 0 && (
               <button onClick={() => jump('work')}>Clients</button>
             )}
-            {config.testimonialsVisible !== false && reviews.length > 0 && (
-              <button onClick={() => jump('reviews')}>Reviews</button>
+            {(showReviews || googleReady) && (
+              <button onClick={() => jump(reviewTarget)}>Reviews</button>
             )}
           </nav>
           <div className="actions">
@@ -581,7 +697,7 @@ function Shop() {
               <ShoppingBag />
               {qty > 0 && <em>{qty}</em>}
             </button>
-            {callButton}
+            {callButton('Header')}
           </div>
         </div>
         {menu && (
@@ -601,8 +717,8 @@ function Shop() {
               {config.portfolioVisible !== false && portfolio.length > 0 && (
                 <button onClick={() => jump('work')}>Clients</button>
               )}
-              {config.testimonialsVisible !== false && reviews.length > 0 && (
-                <button onClick={() => jump('reviews')}>Reviews</button>
+              {(showReviews || googleReady) && (
+                <button onClick={() => jump(reviewTarget)}>Reviews</button>
               )}
               <button onClick={() => account('orders')}>My orders</button>
             </div>
@@ -610,248 +726,244 @@ function Shop() {
         )}
       </header>
       <main>
-        <section className="hero" aria-label="Featured collections">
-          <img
-            key={slide}
-            src={cover ? media(cover) : slide ? '/images/folded.webp' : '/images/campaign.webp'}
-            className="cover"
-            alt={
-              slide
-                ? 'Folded cotton garments and fabric swatches'
-                : 'Burgundy and cream oversized T-shirts'
-            }
-            fetchPriority="high"
-          />
-          <div className="wrap stage">
-            <div className="copy" key={'copy' + slide}>
-              <h1>
-                {title}
-                <br />
-                <span>{accent}</span>
-              </h1>
-              <p>
-                {slide
-                  ? /quot(?:e|ation)|callback/i.test(config.secondCopy)
-                    ? fallback.secondCopy
-                    : config.secondCopy
-                  : config.heroText}
-              </p>
+        {page === '/gallery' ? <Gallery key="gallery" full /> : page ? (
+          <StorePage key={page} page={page} actions={actions} />
+        ) : (
+          <>
+            <section className="hero" aria-label="Featured collections">
+              <img
+                key={slide}
+                src={cover ? media(cover) : slide ? '/images/folded.webp' : '/images/campaign.webp'}
+                className="cover"
+                alt={
+                  slide
+                    ? 'Folded cotton garments and fabric swatches'
+                    : 'Burgundy and cream oversized T-shirts'
+                }
+                fetchPriority="high"
+              />
+              <div className="wrap stage">
+                <div className="copy" key={'copy' + slide}>
+                  <h1>
+                    {title}
+                    <br />
+                    <span>{accent}</span>
+                  </h1>
+                  <p>
+                    {slide
+                      ? /quot(?:e|ation)|callback/i.test(config.secondCopy)
+                        ? fallback.secondCopy
+                        : config.secondCopy
+                      : config.heroText}
+                  </p>
+                  <div className="buttons">
+                    <button className="primary" onClick={() => (slide ? custom() : browse())}>
+                      {slide ? 'Custom orders' : 'Shop products'} <ArrowRight />
+                    </button>
+                    <button className="outline" onClick={() => (slide ? browse() : custom())}>
+                      {slide ? 'Shop products' : 'Custom orders'} <ArrowUpRight />
+                    </button>
+                  </div>
+                </div>
+                <div className="slides">
+                  <button aria-label="Previous banner" onClick={() => change(1 - slide)}>
+                    <ArrowLeft />
+                  </button>
+                  <button aria-label="Next banner" onClick={() => change(1 - slide)}>
+                    <ArrowRight />
+                  </button>
+                </div>
+                <div className="counter">
+                  <b>0{slide + 1}</b>
+                  <div>
+                    <span style={{ left: slide * 50 + '%' }} />
+                  </div>
+                  02
+                </div>
+              </div>
+            </section>
+            {config.portfolioVisible !== false && portfolio.length > 0 && (
+              <TrustedBrandsSection completed={inkCompleted} clients={portfolio} onUnavailable={id => work(items => items.filter(item => item.id !== id))} />
+            )}
+            <section id="shop" className="wrap catalogue">
+              <div className="sectiontitle">
+                <h2>{favorites ? 'Wishlist' : search ? 'Search results' : config.catalogueTitle}</h2>
+                {/* <div className="tools">
+                  <button onClick={() => open('filter')}>
+                    <SlidersHorizontal /> Filters
+                  </button>
+                  <label className="sort">
+                    {sort}
+                    <ChevronDown size={16} />
+                    <select aria-label="Sort by" value={sort} onChange={(e) => sortBy(e.target.value)}>
+                      {['Featured', 'Lowest price', 'Lowest minimum'].map((x) => (
+                        <option key={x}>{x}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div> */}
+              </div>
+              <div className="tabs">
+                <button className={filter === 'All' && !favorites ? 'on' : ''} onClick={() => browse()}>
+                  All products
+                </button>
+                {groups.map((g) => (
+                  <button key={g.id} className={filter === g.id ? 'on' : ''} onClick={() => browse(g.id)}>
+                    {g.name}
+                  </button>
+                ))}
+              </div>
+              {search && (
+                <button className="clear" onClick={() => searchFor('')}>
+                  {search} <X size={14} />
+                </button>
+              )}
+              <div className="products">
+                {shown.map((r) => {
+                  const info = cheapest(r),
+                    gsm = fabricWeight(r.attributes)
+                  return (
+                    <article key={r.id}>
+                      <button className="product" onClick={() => view(r)}>
+                        <div className="picture">
+                          <img loading="lazy" src={photo(r)} alt={r.name} />
+                        </div>
+                        <div className="pname">{r.name}</div>
+                        <div className="price">
+                          {gsm && <span>{gsm}</span>}
+                          {info && config.showPrices !== false ? (
+                            <b>{currency(info.price)}/pc</b>
+                          ) : (
+                            <small>Order by phone</small>
+                          )}
+                        </div>
+                      </button>
+                    </article>
+                  )
+                })}
+              </div>
+              {shown.length === 0 && (
+                <div className="empty">
+                  <h3>
+                    {favorites ? 'Open a product to save it to your wishlist.' : 'No matching products'}
+                  </h3>
+                  <button className="outline" onClick={() => browse()}>
+                    Show all products
+                  </button>
+                </div>
+              )}
+              {loaded && !preview && !list.length && (
+                <p className="notice">
+                  {online ? 'Contact our team to discuss availability.' : 'Catalogue unavailable.'}{' '}
+                  <button className="link" onClick={load}>
+                    Refresh
+                  </button>
+                </p>
+              )}
+            </section>
+            <section className="planning" id="custom" aria-labelledby="print-title">
+              <div className="printCopy">
+                <div className="printLabel">Bulk order service</div>
+                <h2 id="print-title">Custom Design Print for Bulk Orders</h2>
+                <p>
+                  Get your designs printed on premium apparel with flexible quantity, colour and size options.
+                </p>
+              </div>
+              <img
+                src={config.planningPhoto ? media(config.planningPhoto) : '/images/bulk-print.jpg'}
+                alt="Custom apparel printing"
+              />
               <div className="buttons">
-                <button className="primary" onClick={() => (slide ? custom() : browse())}>
-                  {slide ? 'Custom orders' : 'Shop products'} <ArrowRight />
+                <button className="primary" aria-haspopup="dialog" onClick={() => open('bulkPrint')}>
+                  <SlidersHorizontal aria-hidden="true" /> Get a Custom Quote
                 </button>
-                <button className="outline" onClick={() => (slide ? browse() : custom())}>
-                  {slide ? 'Shop products' : 'Custom orders'} <ArrowUpRight />
-                </button>
+                <OrderCall onClick={() => requestCall({ section: 'Custom printing' })} label="Talk to Us" icon={Phone} />
               </div>
-            </div>
-            <div className="slides">
-              <button aria-label="Previous banner" onClick={() => change(1 - slide)}>
-                <ArrowLeft />
-              </button>
-              <button aria-label="Next banner" onClick={() => change(1 - slide)}>
-                <ArrowRight />
-              </button>
-            </div>
-            <div className="counter">
-              <b>0{slide + 1}</b>
-              <div>
-                <span style={{ left: slide * 50 + '%' }} />
-              </div>
-              02
-            </div>
-          </div>
-        </section>
-        <section id="shop" className="wrap catalogue">
-          <div className="sectiontitle">
-            <h2>{favorites ? 'Wishlist' : search ? 'Search results' : config.catalogueTitle}</h2>
-            {/* <div className="tools">
-              <button onClick={() => open('filter')}>
-                <SlidersHorizontal /> Filters
-              </button>
-              <label className="sort">
-                {sort}
-                <ChevronDown size={16} />
-                <select aria-label="Sort by" value={sort} onChange={(e) => sortBy(e.target.value)}>
-                  {['Featured', 'Lowest price', 'Lowest minimum'].map((x) => (
-                    <option key={x}>{x}</option>
+            </section>
+            <section ref={labelling} className="whiteLabelling" id="white-labelling" data-call-section="White labelling" aria-labelledby="labelling-title">
+              <div className="labellingLayout">
+                <div className="labellingHeading">
+                  <p>White labelling</p>
+                  <h2 id="labelling-title">Build your clothing brand.</h2>
+                </div>
+                <OrderCall
+                  className="primary labellingCall"
+                  label="Call us"
+                  icon={Phone}
+                  onClick={() => requestCall({ section: 'White labelling' })}
+                />
+                <div className="labellingSteps">
+                  {[
+                    ['Your logo', 'Custom logo printed inside the collar of a cotton T-shirt'],
+                    ['Your design', 'Custom back print on a cream T-shirt'],
+                    ['Optional packaging', 'Printed garment in a branded zip pouch'],
+                    ['Delivery', 'A boxed order being handed to the buyer'],
+                  ].map(([title, description]) => (
+                    <figure key={title}>
+                      <div className="labellingPhoto" role="img" aria-label={description} />
+                      <figcaption>{title}</figcaption>
+                    </figure>
                   ))}
-                </select>
-              </label>
-            </div> */}
-          </div>
-          <div className="tabs">
-            <button className={filter === 'All' && !favorites ? 'on' : ''} onClick={() => browse()}>
-              All products
-            </button>
-            {groups.map((g) => (
-              <button key={g.id} className={filter === g.id ? 'on' : ''} onClick={() => browse(g.id)}>
-                {g.name}
-              </button>
-            ))}
-          </div>
-          {search && (
-            <button className="clear" onClick={() => searchFor('')}>
-              {search} <X size={14} />
-            </button>
-          )}
-          <div className="products">
-            {shown.map((r) => {
-              const info = cheapest(r),
-                gsm = fabricWeight(r.attributes)
-              return (
-                <article key={r.id}>
-                  <button className="product" onClick={() => view(r)}>
-                    <div className="picture">
-                      <img loading="lazy" src={photo(r)} alt={r.name} />
-                    </div>
-                    <div className="pname">{r.name}</div>
-                    <div className="price">
-                      {gsm && <span>{gsm}</span>}
-                      {info && config.showPrices !== false ? (
-                        <b>{currency(info.price)}/pc</b>
-                      ) : (
-                        <small>Order by phone</small>
-                      )}
-                    </div>
-                  </button>
-                </article>
-              )
-            })}
-          </div>
-          {shown.length === 0 && (
-            <div className="empty">
-              <h3>
-                {favorites ? 'Open a product to save it to your wishlist.' : 'No matching products'}
-              </h3>
-              <button className="outline" onClick={() => browse()}>
-                Show all products
-              </button>
-            </div>
-          )}
-          {loaded && !preview && !list.length && (
-            <p className="notice">
-              {online ? 'Contact our team to discuss availability.' : 'Catalogue unavailable.'}{' '}
-              <button className="link" onClick={load}>
-                Refresh
-              </button>
-            </p>
-          )}
-        </section>
-        <section className="planning" id="custom" aria-labelledby="print-title">
-          <div className="printCopy">
-            <div className="printLabel">Bulk order service</div>
-            <h2 id="print-title">Custom Design Print for Bulk Orders</h2>
-            <p>
-              Get your designs printed on premium apparel with flexible quantity, colour and size options.
-            </p>
-          </div>
-          <img
-            src={config.planningPhoto ? media(config.planningPhoto) : '/images/bulk-print.jpg'}
-            alt="Custom apparel printing"
-          />
-          <div className="buttons">
-            <button className="primary" aria-haspopup="dialog" onClick={() => open('bulkPrint')}>
-              <SlidersHorizontal aria-hidden="true" /> Get a Custom Quote
-            </button>
-            <OrderCall phone={config.contactPhone} open={open} label="Talk to Us" icon={Phone} />
-          </div>
-        </section>
-        <section className="wrap proof" id="samples">
-          <h2>Order a sample</h2>
-          <p>Check the fabric, fit and finish before placing a bulk order.</p>
-          {availableSamples.length && config.showPrices !== false ? (
-            <div className="sampleGrid">
-              {availableSamples.map((item) => (
-                <article key={item.id}>
-                  <img loading="lazy" src={photo(item)} alt={item.name} />
-                  <h3>{item.name}</h3>
-                  <p>{currency(item.attributes.samplePrice)} / sample</p>
-                  <button
-                    className="outline"
-                    onClick={() => {
-                      selectProduct(item)
-                      open('sample')
-                    }}
-                  >
-                    Choose sample <ArrowUpRight />
-                  </button>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <div className="buttons">{orderCall}</div>
-          )}
-        </section>
-        {config.portfolioVisible !== false && portfolio.length > 0 && (
-          <section className="wrap proof" id="work">
-            <h2>Who we’ve worked with</h2>
-            <div className="clientGrid">
-              {portfolio.map((r) => {
-                const url = clientLink(r.body.website || r.body.url)
-                const logo = r.body.imageId || r.body.logoId
-                const card = (
-                  <>
-                    {logo && <img loading="lazy" alt="" src={media(logo)} />}
-                    <strong>
-                      {r.title} {url && <ArrowUpRight size={16} />}
-                    </strong>
-                  </>
-                )
-                return (
-                  <article key={r.id}>
-                    {url ? (
-                      <a href={url} target="_blank" rel="noopener noreferrer">
-                        {card}
-                      </a>
-                    ) : (
-                      <div>{card}</div>
-                    )}
-                    {r.body.description && <p>{r.body.description}</p>}
-                    {r.body.videoId && <video controls preload="none" src={media(r.body.videoId)} />}
-                  </article>
-                )
-              })}
-            </div>
-          </section>
-        )}
-        {config.testimonialsVisible !== false && reviews.length > 0 && (
-          <section className="wrap proof" id="reviews">
-            <h2>Buyer reviews</h2>
-            <div className="reviewGrid">
-              {reviews.map((r) => {
-                const id = r.body.screenshotId || r.body.imageId
-                return (
-                  <figure key={r.id}>
-                    {id && (
-                      <a href={media(id)} target="_blank" rel="noopener noreferrer">
-                        <img src={media(id)} loading="lazy" alt={'View full review from ' + r.title} />
-                      </a>
-                    )}
-                    <figcaption>
-                      {r.body.quote || r.body.text}
-                      <strong>{r.title}</strong>
-                    </figcaption>
-                  </figure>
-                )
-              })}
-            </div>
-          </section>
+                </div>
+              </div>
+            </section>
+            <Gallery key="home-gallery" />
+            {config.googleReviewsEnabled && <GoogleReviews onReady={setGoogleReady}/>}
+            <section className="wrap proof" id="samples">
+              <h2>Order a sample</h2>
+              <p>Check the fabric, fit and finish before placing a bulk order.</p>
+              {availableSamples.length && config.showPrices !== false ? (
+                <div className="sampleGrid">
+                  {availableSamples.map((item) => (
+                    <article key={item.id}>
+                      <img loading="lazy" src={photo(item)} alt={item.name} />
+                      <h3>{item.name}</h3>
+                      <p>{currency(item.attributes.samplePrice)} / sample</p>
+                      <button
+                        className="outline"
+                        onClick={() => {
+                          selectProduct(item)
+                          open('sample')
+                        }}
+                      >
+                        Choose sample <ArrowUpRight />
+                      </button>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <div className="buttons">{orderCall('Samples')}</div>
+              )}
+            </section>
+            {config.testimonialsVisible !== false && reviews.length > 0 && (
+              <section className="wrap proof" id="reviews">
+                <h2>Buyer reviews</h2>
+                <div className="reviewGrid">
+                  {reviews.map((r) => {
+                    const id = r.body.screenshotId || r.body.imageId
+                    return (
+                      <figure key={r.id}>
+                        {id && (
+                          <a href={media(id)} target="_blank" rel="noopener noreferrer">
+                            <img src={media(id)} loading="lazy" alt={'View full review from ' + r.title} />
+                          </a>
+                        )}
+                        <figcaption>
+                          {r.body.quote || r.body.text}
+                          <strong>{r.title}</strong>
+                        </figcaption>
+                      </figure>
+                    )
+                  })}
+                </div>
+              </section>
+            )}
+          </>
         )}
       </main>
-      <footer>
-        <div className="wrap">
-          <img src="/images/white.png" alt={config.brand} />
-          <div>
-            <b>{config.brand}</b>
-            <div>{config.companyInformation}</div>
-          </div>
-          <button onClick={() => account('orders')}>My orders</button>
-          <button onClick={() => open('help')}>Policies & contact</button>
-          <button onClick={() => window.scrollTo(0, 0)}>Back to top ↑</button>
-        </div>
-      </footer>
-      <div className="mobilebar">{callButton}</div>
+      <StoreFooter {...actions} logo={brandImage(config)} />
+      {(page || !showingLabellingCall) && <div className="mobilebar">{callButton('Mobile bar')}</div>}
+      {callback && <CallbackForm context={callback} close={() => requestCall(undefined)} />}
       {message && (
         <div className="toast" role="status">
           {message}
@@ -870,7 +982,6 @@ function Shop() {
                 bag: 'Shopping bag',
                 sample: 'Order a sample',
                 bulkPrint: 'Get a Custom Print Quote',
-                phone: 'Order by phone',
                 orders: 'My orders',
                 checkout: 'Checkout',
                 search: 'Search products',
@@ -889,7 +1000,7 @@ function Shop() {
               close={close}
             />
           )}
-          {panel === 'sample' && p && <SamplePicker item={p} buy={beginCheckout} call={orderCall} />}
+          {panel === 'sample' && p && <SamplePicker item={p} buy={beginCheckout} call={orderCall('Sample details', p.name)} />}
           {panel === 'product' && !!p && (
             <Product
               p={p}
@@ -900,7 +1011,7 @@ function Shop() {
               initial={entry?.counts}
               prices={config.showPrices !== false}
               buy={(counts: Record<string, number>) => beginCheckout([{ p, counts }])}
-              call={orderCall}
+              call={orderCall('Product details', p.name)}
             />
           )}
           {panel === 'filter' && <Filter groups={groups} filter={filter} browse={browse} />}
@@ -924,29 +1035,14 @@ function Shop() {
             </form>
           )}
           {panel === 'help' && (
-            <>
-              <p>
-                {config.contactPhone} {config.supportEmail}
-              </p>
+            <div className="supportDetails">
+              {actions.email && <a href={'mailto:' + actions.email}>{actions.email}</a>}
               <h3>Returns</h3>
-              <p>{config.returnPolicy || 'Contact us to discuss returns.'}</p>
+              <p>{config.returnPolicy || 'Contact us with your order number and details of the issue.'}</p>
               <h3>Cancellations</h3>
-              <p>{config.cancellationPolicy || 'Please contact the team regarding cancellations.'}</p>
-              {callButton}
-            </>
-          )}
-          {panel === 'phone' && (
-            <>
-              <p>Phone ordering is unavailable until our team publishes its number.</p>
-              <p>
-                Call with your account email, garment and quantity. After you pay our team directly,
-                we'll add the order to your account.
-              </p>
-              {config.supportEmail && <p>Contact: {config.supportEmail}</p>}
-              <button className="primary" onClick={() => account('orders')}>
-                My orders
-              </button>
-            </>
+              <p>{config.cancellationPolicy || 'Contact our team with your order number to discuss cancellation.'}</p>
+              {callButton('Contact & policies')}
+            </div>
           )}
           {panel === 'bag' && (
             <>
@@ -984,7 +1080,7 @@ function Shop() {
                   ) : (
                     <>
                       <p>We need to confirm current prices and availability for your bag.</p>
-                      {callButton}
+                      {callButton('Shopping bag')}
                     </>
                   )}
                 </>
@@ -1027,8 +1123,11 @@ function Shop() {
             <Checkout
               entries={direct.length ? direct : bag}
               sample={sampleOrder}
+              call={orderCall(sampleOrder ? 'Sample checkout' : 'Checkout',
+                (direct.length ? direct : bag).map(item => item.p.name).join(', ').slice(0, 200))}
               settings={config}
-              done={() => {
+              done={(orderId?: string) => {
+                setPlacedOrder(orderId)
                 if (!direct.length) setBag([])
                 quick([])
                 open('orders')
@@ -1037,6 +1136,7 @@ function Shop() {
           )}
           {panel === 'orders' && (
             <OrderHistory
+              initialId={placedOrder}
               config={config}
               reorder={(items: Row[]) => {
                 const entries = all

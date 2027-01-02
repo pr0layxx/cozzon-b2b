@@ -19,6 +19,16 @@ export async function feedbackRoutes(app:FastifyInstance){
  await identity(req,"content.manage");const q=page.extend({status:z.enum(["PENDING","PUBLISHED","REJECTED","ARCHIVED"]).optional()}).parse(req.query);
  return ok(await db.feedback.findMany({where:{status:q.status},...pageArgs(q),orderBy:{createdAt:"desc"}}));
  });
+ app.delete("/admin/feedback/:id",async req=>{
+   const user=await identity(req,"content.manage");
+   const key=id.parse((req.params as {id:string}).id);
+   return ok(await db.$transaction(async tx=>{
+     const entry=await tx.feedback.delete({where:{id:key}});
+     await tx.audit.create({data:{actorId:user.id,requestId:req.id,action:"DELETE",entity:"Feedback",entityId:key,
+       before:{status:entry.status}}});
+     return {id:key};
+   }));
+ });
  app.patch("/admin/feedback/:id",async req=>{
  const u=await identity(req,"content.manage"),fid=id.parse((req.params as {id:string}).id),b=z.object({status:z.enum(["PUBLISHED","REJECTED","ARCHIVED"]),featured:z.boolean().default(false),displayOrder:z.number().int().default(0),reason:z.string().min(3).max(500)}).strict().parse(req.body);
  return ok(await db.$transaction(async tx=>{

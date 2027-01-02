@@ -208,3 +208,20 @@ tbody tr:hover{background:var(--color-background)}
  .printRecord { grid-template-columns: minmax(0,1fr); }
  .printArtwork { width:150px; }
 }
+
+/* Destructive actions stay distinct from ordinary edit and preview actions. */
+.row-actions .button.deleteRecord {
+  color: var(--color-error);
+  border-color: color-mix(in srgb, var(--color-error) 22%, var(--color-border));
+  gap: 5px;
+}
+.row-actions .button.deleteRecord:is(:hover,:focus-visible) {
+  background: var(--color-error);
+  border-color: var(--color-error);
+  color: var(--color-surface);
+}
+.row-actions:has(.deleteRecord) { white-space: normal; }
+.row-actions .deleteRecord { vertical-align: middle; }
+@media (max-width: 650px) {
+  .row-actions .button.deleteRecord { min-height: 38px; }
+}

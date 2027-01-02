@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { db,json } from "../core/db.js";
@@ -10,8 +11,42 @@ import { randomBytes } from "node:crypto";
 import { statfs } from "node:fs/promises";
 import { env } from "../core/config.js";
 const permissions=["products.create","products.update","inventory.adjust","orders.create","orders.view","orders.cancel","orders.fulfil","settings.update","customers.view","customers.manage","bookings.manage","crm.manage","content.manage","audit.view","jobs.manage","reports.view","system.view","customisations.manage","production.manage","media.manage","invoices.view","payments.record","payments.refund"];
-const kind=z.enum(["CMS","PORTFOLIO","TESTIMONIAL"]);
+const kind=z.enum(["CMS","PORTFOLIO","TESTIMONIAL","GALLERY"]);
 export const content=z.object({kind,slug:z.string().regex(/^[a-z0-9-]{1,100}$/),title:z.string().max(200),body:z.record(z.string(),z.union([z.string().max(20000).refine(v=>!/[<>]/.test(v)),z.number().finite(),z.boolean(),z.array(z.string().max(200).refine(v=>!/[<>]/.test(v))).max(100)])),status:z.enum(["DRAFT","PUBLISHED","ARCHIVED"]),displayOrder:z.number().int().default(0),publishAt:z.coerce.date().nullable().default(null)}).strict();
+
+export const galleryBody = z.object({
+  mediaId:id,
+  thumbnailId:id.or(z.literal("")).optional(),
+  featured:z.boolean().default(true),
+  focalX:z.number().min(0).max(100).default(50),
+  focalY:z.number().min(0).max(100).default(50)
+}).strict();
+
+export const galleryPhotos = z.object({
+  publish:z.boolean().default(false),
+  featured:z.boolean().default(true),
+  photos:z.array(z.object({mediaId:id,title:z.string().trim().min(1).max(200)}).strict())
+    .min(1).max(10).refine(items=>new Set(items.map(item=>item.mediaId)).size===items.length,"Choose each upload only once.")
+}).strict();
+
+async function parseContent(input:unknown){
+  const entry=content.parse(input);
+  if(entry.kind!=="GALLERY") return entry;
+  invariant(entry.title.trim(),"GALLERY_ALT","Describe the image or video for screen readers.");
+  const body=galleryBody.parse(entry.body);
+  const files=await db.media.findMany({
+    where:{id:{in:[body.mediaId,...(body.thumbnailId?[body.thumbnailId]:[])]},deletedAt:null},
+    select:{id:true,mime:true,public:true}
+  });
+  const source=files.find(file=>file.id===body.mediaId);
+  const poster=files.find(file=>file.id===body.thumbnailId);
+  invariant(source && (source.mime.startsWith("image/")||source.mime==="video/mp4"),"GALLERY_MEDIA","Select a photo or video.");
+  invariant(!body.thumbnailId || poster?.mime.startsWith("image/"),"GALLERY_POSTER","Choose an image for the thumbnail.");
+  invariant(source.mime!=="video/mp4" || poster,"GALLERY_POSTER","Select a poster image for the video.");
+  invariant(entry.status!=="PUBLISHED" || (source.public && (!poster||poster.public)),"GALLERY_PRIVATE","Make the selected media public before publishing.");
+  return {...entry,body};
+}
+
 export async function adminRoutes(app:FastifyInstance){
  app.get("/admin/roles",async req=>{await identity(req,"*");return ok({availablePermissions:permissions,roles:await db.role.findMany({...pageArgs(page.parse(req.query)),include:{permissions:true}})});});
  app.post("/admin/roles",async req=>{
@@ -57,18 +92,112 @@ export async function adminRoutes(app:FastifyInstance){
  await tx.audit.create({data:{actorId:u.id,requestId:req.id,action:"UPDATE",entity:"Staff",entityId:uid,after:json(b)}});
  });return ok(null);
  });
- app.get("/settings/public",async()=>{const {previewWhenEmpty,headline,headlineAccent,heroText,heroPhoto,customServices,printTypes,planningPhoto,secondPhoto,secondHeadline,secondAccent,secondCopy,catalogueTitle,storeNotice,brand,platformName,logoMediaId,faviconMediaId,companyInformation,contactPhone,cancellationPolicy,returnPolicy,featureFlags,registrationEnabled,testimonialsVisible,portfolioVisible,currency,supportEmail,showPrices,socialLinks,paymentMethods}=await settings();return ok({previewWhenEmpty,headline,headlineAccent,heroText,heroPhoto,customServices,printTypes,planningPhoto,secondPhoto,secondHeadline,secondAccent,secondCopy,catalogueTitle,storeNotice,brand,platformName,logoMediaId,faviconMediaId,companyInformation,contactPhone,cancellationPolicy,returnPolicy,featureFlags,registrationEnabled,testimonialsVisible,portfolioVisible,currency,supportEmail,showPrices,socialLinks,paymentMethods,razorpayReady:env.PAYMENT_MODE==="razorpay",advanceBps:(await settings()).advanceBps});});
+ app.get("/settings/public",async()=>{const {googleReviewsEnabled,previewWhenEmpty,headline,headlineAccent,heroText,heroPhoto,customServices,printTypes,planningPhoto,secondPhoto,secondHeadline,secondAccent,secondCopy,catalogueTitle,storeNotice,brand,platformName,logoMediaId,faviconMediaId,companyInformation,contactPhone,cancellationPolicy,returnPolicy,featureFlags,registrationEnabled,testimonialsVisible,portfolioVisible,currency,supportEmail,showPrices,socialLinks,paymentMethods}=await settings();return ok({googleReviewsEnabled:!!(env.GOOGLE_PLACES_API_KEY && googleReviewsEnabled),previewWhenEmpty,headline,headlineAccent,heroText,heroPhoto,customServices,printTypes,planningPhoto,secondPhoto,secondHeadline,secondAccent,secondCopy,catalogueTitle,storeNotice,brand,platformName,logoMediaId,faviconMediaId,companyInformation,contactPhone,cancellationPolicy,returnPolicy,featureFlags,registrationEnabled,testimonialsVisible,portfolioVisible,currency,supportEmail,showPrices,socialLinks,paymentMethods,razorpayReady:env.PAYMENT_MODE==="razorpay",advanceBps:(await settings()).advanceBps});});
  app.get("/admin/settings",async req=>{await identity(req,"settings.update");return ok(await settings(true));});
  app.put("/admin/settings",async req=>{const u=await identity(req,"settings.update");return ok(await updateSettings(req.body,u.id,req.id));});
+ app.get("/gallery",async req=>{
+   const query=page.extend({featured:z.enum(["true","false"]).optional()}).parse(req.query);
+   const where={
+     kind:"GALLERY",status:"PUBLISHED",
+     OR:[{publishAt:null},{publishAt:{lte:new Date()}}],
+     ...(query.featured==="true"?{body:{path:"$.featured",equals:true}}:{})
+   };
+   const entries=await db.content.findMany({
+     where,...pageArgs(query),take:query.limit+1,
+     orderBy:[{displayOrder:"asc"},{id:"asc"}],
+     select:{id:true,title:true,body:true,displayOrder:true}
+   });
+   const parsed=entries.slice(0,query.limit).flatMap(entry=>{
+     const result=galleryBody.safeParse(entry.body);
+     return result.success?[{...entry,body:result.data}]:[];
+   });
+   const files=await db.media.findMany({
+     where:{id:{in:parsed.flatMap(({body})=>[body.mediaId,body.thumbnailId||body.mediaId])},public:true,deletedAt:null},
+     select:{id:true,mime:true}
+   });
+   const types=new Map(files.map(file=>[file.id,file.mime]));
+   const items=parsed.flatMap(({id,title,displayOrder,body})=>{
+     const mime=types.get(body.mediaId);
+     if(!mime)return [];
+     const video=mime==="video/mp4";
+     const poster=body.thumbnailId&&types.get(body.thumbnailId)?.startsWith("image/")?body.thumbnailId:null;
+     if(video&&!poster)return [];
+     return [{id,displayOrder,type:video?"video":"image",altText:title,mediaId:body.mediaId,
+       thumbnailId:poster||body.mediaId,focalPointX:body.focalX,focalPointY:body.focalY,isFeatured:body.featured}];
+   });
+   // Unfeatured publications belong on the dedicated page even if the featured grid is full.
+   const additional=query.featured==="true" && items.length && entries.length<=query.limit
+     ? await db.content.findFirst({where:{...where,body:{path:"$.featured",equals:false}},select:{id:true}})
+     : null;
+   return ok({items,hasMore:entries.length>query.limit || !!additional});
+ });
  app.get("/content/:kind",async req=>{
  const k=kind.parse((req.params as {kind:string}).kind);
  const s=await settings();if(k==="PORTFOLIO"&&!s.portfolioVisible||k==="TESTIMONIAL"&&!s.testimonialsVisible)return ok([]);
  return ok(await db.content.findMany({where:{kind:k,status:"PUBLISHED",OR:[{publishAt:null},{publishAt:{lte:new Date()}}]},...pageArgs(page.parse(req.query)),orderBy:{displayOrder:"asc"}}));
  });
  app.get("/content/:kind/:slug",async req=>{const p=z.object({kind,slug:z.string().max(100)}).parse(req.params),s=await settings();invariant(!(p.kind==="PORTFOLIO"&&!s.portfolioVisible||p.kind==="TESTIMONIAL"&&!s.testimonialsVisible),"NOT_FOUND","Content unavailable",404);const row=await db.content.findFirst({where:{...p,status:"PUBLISHED",OR:[{publishAt:null},{publishAt:{lte:new Date()}}]}});invariant(row,"NOT_FOUND","Content not found",404);return ok(row);});
- app.get("/admin/content",async req=>{await identity(req,"content.manage");return ok(await db.content.findMany({...pageArgs(page.parse(req.query)),orderBy:{createdAt:"desc"}}));});
- app.post("/admin/content",async req=>{await identity(req,"content.manage");const b=content.parse(req.body);return ok(await db.content.create({data:{...b,body:json(b.body)}}));});
- app.put("/admin/content/:id",async req=>{await identity(req,"content.manage");const b=content.parse(req.body);return ok(await db.content.update({where:{id:id.parse((req.params as {id:string}).id)},data:{...b,body:json(b.body)}}));});
+ app.post("/admin/gallery/photos",async req=>{
+   const user=await identity(req,"content.manage");
+   invariant(user.permissions.includes("*")||user.permissions.includes("media.manage"),
+     "FORBIDDEN","Media management permission required.",403);
+   const {photos,publish,featured}=galleryPhotos.parse(req.body);
+   const ids=photos.map(photo=>photo.mediaId);
+   const status=publish?"PUBLISHED":"DRAFT";
+   const items=await db.$transaction(async tx=>{
+     // Lock the media before checking ownership so cleanup cannot race publication.
+     const files=await tx.$queryRaw<{id:string;mime:string;public:boolean}[]>`
+       SELECT id,mime,public FROM Media
+       WHERE id IN (${Prisma.join(ids)}) AND ownerId=${user.id} AND deletedAt IS NULL
+       ORDER BY id FOR UPDATE`;
+     invariant(files.length===ids.length && files.every(file=>file.mime.startsWith("image/")),
+       "GALLERY_PHOTO","Choose photos uploaded by this staff account.",422);
+     const keys=ids.map(id=>"gallery-"+id);
+     const existing=await tx.content.findMany({where:{kind:"GALLERY",slug:{in:keys}},select:{id:true,slug:true,body:true,displayOrder:true}});
+     if(existing.length){
+       // Retrying a batch after losing a response must not create duplicates or change publication.
+       invariant(existing.length===photos.length && existing.every(item=>
+         item.slug==="gallery-"+galleryBody.parse(item.body).mediaId),
+         "GALLERY_DUPLICATE","Some of these photos are already in the gallery.",409);
+       return existing.map(item=>({id:item.id,displayOrder:item.displayOrder}));
+     }
+     const [last]=await tx.$queryRaw<{displayOrder:number}[]>`
+       SELECT displayOrder FROM Content WHERE kind='GALLERY'
+       ORDER BY displayOrder DESC LIMIT 1 FOR UPDATE`;
+     const start=(last?.displayOrder??-1)+1;
+     const privateIds=files.filter(file=>!file.public).map(file=>file.id);
+     if(publish && privateIds.length){
+       await tx.media.updateMany({where:{id:{in:privateIds}},data:{public:true}});
+       await tx.audit.createMany({data:privateIds.map(entityId=>({
+         actorId:user.id,requestId:req.id,action:"VISIBILITY",entity:"Media",entityId,after:{public:true}
+       }))});
+     }
+     const results=[];
+     for(const [position,photo] of photos.entries()){
+       const body=galleryBody.parse({mediaId:photo.mediaId,featured});
+       results.push(await tx.content.create({
+         data:{kind:"GALLERY",slug:keys[position]!,title:photo.title,status,
+           displayOrder:start+position,body:json(body)},
+         select:{id:true,displayOrder:true}
+       }));
+     }
+     return results;
+   });
+   return ok(items);
+ });
+ app.get("/admin/content",async req=>{await identity(req,"content.manage");const query=page.extend({kind:kind.optional()}).parse(req.query);return ok(await db.content.findMany({where:{kind:query.kind},...pageArgs(query),orderBy:{createdAt:"desc"}}));});
+ app.delete("/admin/content/:id",async req=>{
+   const user=await identity(req,"content.manage");
+   const key=id.parse((req.params as {id:string}).id);
+   return ok(await db.$transaction(async tx=>{
+     const entry=await tx.content.delete({where:{id:key}});
+     await tx.audit.create({data:{actorId:user.id,requestId:req.id,action:"DELETE",entity:"Content",entityId:key,
+       before:{kind:entry.kind,title:entry.title,status:entry.status}}});
+     return {id:key};
+   }));
+ });
+ app.post("/admin/content",async req=>{await identity(req,"content.manage");const b=await parseContent(req.body);return ok(await db.content.create({data:{...b,body:json(b.body)}}));});
+ app.put("/admin/content/:id",async req=>{await identity(req,"content.manage");const b=await parseContent(req.body);return ok(await db.content.update({where:{id:id.parse((req.params as {id:string}).id)},data:{...b,body:json(b.body)}}));});
  app.get("/admin/customers",async req=>{await identity(req,"customers.view");const q=page.extend({q:z.string().max(100).optional(),status:z.enum(["ACTIVE","BLOCKED","INACTIVE"]).optional()}).parse(req.query);return ok(await db.user.findMany({where:{status:q.status,roles:{some:{role:{name:"Customer"}}},OR:q.q?[{name:{contains:q.q}},{email:{contains:q.q}},{business:{name:{contains:q.q}}}]:undefined},...pageArgs(q),select:{id:true,email:true,name:true,status:true,verifiedAt:true,business:true,createdAt:true,lastLogin:true},orderBy:{createdAt:"desc"}}));});
  app.get("/admin/customers/:id",async req=>{
  await identity(req,"customers.view");const uid=id.parse((req.params as {id:string}).id);

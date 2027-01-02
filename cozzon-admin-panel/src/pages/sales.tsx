@@ -46,3 +46,29 @@ function PrivateArtwork({id}:{id:string}){
  if(!url)return <Loading/>
  return url==="error"?<p>Artwork unavailable.</p>:<img alt="Private artwork" src={url} style={{maxWidth:"100%"}}/>
 }
+
+export function CallbacksPage() {
+  const dialogs = useDialogs()
+  const stages = choices("NEW","CONTACTED","CLOSED")
+  const manage = (row: RecordData) => dialogs.form({
+    title: "Call " + text(row.name),
+    subtitle: [row.phone, row.section, row.product].filter(Boolean).join(" · "),
+    initial: {status: row.status, notes: row.notes || ""},
+    fields: [
+      field("status","Call status",{type:"select",options:stages,required:true}),
+      field("notes","Follow-up notes",{type:"textarea",full:true})
+    ],
+    method:"PATCH", path:"/admin/callback-requests/"+text(row.id)
+  })
+  return <>
+    <PageHeading title="Call requests" description="Review where each buyer requested a call and record the outcome." />
+    <ResourceList path="/admin/callback-requests" title="Buyer callbacks" search="Search name, phone, section or product"
+      filters={[{key:"status",label:"All statuses",options:stages}]}
+      columns={[
+        col("Name","name"),
+        col("Phone","phone",row=><a href={"tel:"+text(row.phone)} onClick={event=>event.stopPropagation()}>{text(row.phone)}</a>),
+        col("Section","section"),col("Product","product"),statusCol(),dateCol("Received","createdAt",true)
+      ]}
+      onRow={manage} actions={row=><RowButton onClick={()=>manage(row)}>Update</RowButton>} />
+  </>
+}

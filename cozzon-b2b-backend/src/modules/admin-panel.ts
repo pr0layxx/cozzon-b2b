@@ -1,3 +1,4 @@
+import { pickerPermissions, mediaSearch, mediaDetails, libraryFields } from "./media-library.js";
 import type { FastifyInstance,FastifyRequest } from "fastify";
 import { z } from "zod";
 import { db,json } from "../core/db.js";
@@ -17,7 +18,7 @@ export async function adminPanelRoutes(app:FastifyInstance){
  return ok({...u,name:account.name,roles:account.roles.map(r=>r.role.name)});
  });
  app.get("/admin/lookups/:kind",async req=>{
- const q=page.extend({q:z.string().max(100).optional(),selected:id.optional()}).parse(req.query);
+ const q=page.extend({q:z.string().max(255).optional(),selected:id.optional()}).parse(req.query);
  const {kind}=z.object({kind:z.enum(["customers","products","variants","orders","media","staff","services","categories"])}).parse(req.params);
  const query=q.q?{contains:q.q}:undefined;
  const args=pageArgs(q);
@@ -46,9 +47,19 @@ export async function adminPanelRoutes(app:FastifyInstance){
  return ok(rows.map(r=>({id:r.id,label:r.name,description:r.email})));
  }
  if(kind==="media"){
- const u=await requireAny(req,["products.update","products.create","content.manage","settings.update","media.manage","customisations.manage"]);
- const rows=await db.media.findMany({where:{id:q.selected,deletedAt:null,OR:[{public:true},{ownerId:u.id}],mime:q.q?query:undefined},...args,orderBy:{createdAt:"desc"},select:{id:true,mime:true,public:true,createdAt:true}});
- return ok(rows.map(r=>({id:r.id,label:r.mime+" • "+r.createdAt.toISOString().slice(0,10),description:r.id,status:r.public?"PUBLIC":"PRIVATE"})));
+   const user=await requireAny(req,pickerPermissions);
+   const where={id:q.selected,deletedAt:null,
+     AND:[{OR:[{public:true},{ownerId:user.id}]},mediaSearch(q.q)]};
+   const [rows,total]=await db.$transaction([
+     db.media.findMany({where,...args,select:libraryFields,orderBy:[{createdAt:"desc"},{id:"desc"}]}),
+     db.media.count({where})
+   ]);
+   const data=rows.map(row=>{
+     const item=mediaDetails(row);
+     return {...item,label:item.filename,description:item.mime+" · "+item.createdAt.toISOString().slice(0,10),
+       status:row.public?"PUBLIC":"PRIVATE"};
+   });
+   return {...ok(data),meta:{total,page:q.page,limit:q.limit}};
  }
  if(kind==="services"){
  await requireAny(req,["orders.create","customisations.manage"]);

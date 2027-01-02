@@ -99,6 +99,11 @@ describe.runIf(process.env.RUN_DB_TESTS==="1")("MySQL API integration",()=>{
    expect([inventory.stock,inventory.reserved]).toEqual([0,0]);
    expect(await db.order.findUniqueOrThrow({where:{id:order.id}})).toMatchObject({status:"CONFIRMED",paid:315000,paymentStatus:"PAID"});
    expect(await db.job.count({where:{key:"invoice:"+order.id}})).toBe(1);
+   const billUrl="/api/v1/orders/"+order.id+"/bill/download";
+   const provisional=await app.inject({method:"GET",url:billUrl,headers:winner.auth});
+   expect(provisional.statusCode).toBe(200);
+   expect(provisional.rawPayload.subarray(0,4).toString()).toBe("%PDF");
+   expect((await app.inject({method:"GET",url:billUrl,headers:(winner===a?b:a).auth})).statusCode).toBe(404);
    const {invoice}=await import("../src/job-handlers.js");
    await invoice({orderId:order.id});
    await invoice({orderId:order.id});
@@ -107,6 +112,9 @@ describe.runIf(process.env.RUN_DB_TESTS==="1")("MySQL API integration",()=>{
    const download=await app.inject({method:"GET",url:"/api/v1/invoices/"+issued.id+"/download",headers:winner.auth});
    expect(download.statusCode).toBe(200);
    expect(download.rawPayload.subarray(0,4).toString()).toBe("%PDF");
+   const finalBill=await app.inject({method:"GET",url:billUrl,headers:winner.auth});
+   expect(finalBill.rawPayload.equals(download.rawPayload)).toBe(true);
+   expect((await app.inject({method:"GET",url:billUrl,headers:(winner===a?b:a).auth})).statusCode).toBe(404);
    const loser=winner===a?b:a;
    expect((await app.inject({method:"GET",url:"/api/v1/invoices/"+issued.id+"/download",headers:loser.auth})).statusCode).toBe(404);
    const refund=await app.inject({method:"POST",url:"/api/v1/admin/payments/"+order.id+"/refunds",headers:{...admin,"idempotency-key":"refund-"+suffix},payload:{amount:10000,reason:"Integration test partial refund"}});

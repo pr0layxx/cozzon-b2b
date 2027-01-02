@@ -380,6 +380,9 @@ model Media {
   ownerId String
   owner User @relation(fields:[ownerId],references:[id])
   path String @unique
+  originalFilename String? @map("original_filename") @db.VarChar(255)
+  displayName String? @map("display_name") @db.VarChar(255)
+  thumbnailPath String? @map("thumbnail_path") @db.VarChar(191)
   mime String
   bytes Int
   public Boolean @default(false)
@@ -634,4 +637,19 @@ model PrintArtwork {
   content Bytes @db.MediumBlob
 
   @@index([quoteId])
+}
+
+model CallbackRequest {
+  id        String   @id @default(uuid())
+  name      String   @db.VarChar(100)
+  phone     String   @db.VarChar(16)
+  section   String   @db.VarChar(80)
+  product   String?  @db.VarChar(200)
+  status    String   @default("NEW")
+  notes     String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([createdAt])
 }

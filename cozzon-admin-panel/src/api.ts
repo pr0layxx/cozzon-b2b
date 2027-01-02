@@ -38,12 +38,33 @@ async function renew(){
  })().finally(()=>{if(started===generation)refreshing=null;});
  return refreshing;
 }
-async function authenticatedResponse(path:string,init:RequestInit={}){
+// Fetch does not expose upload progress. Use the same authenticated retry path for XHR.
+function transfer(path:string,form:FormData,onProgress:(percent:number)=>void,signal?:AbortSignal) {
+ return new Promise<Response>((resolve,reject)=>{
+   const xhr=new XMLHttpRequest()
+   const abort=()=>xhr.abort()
+   xhr.open("POST",base+path)
+   xhr.withCredentials=true
+   if(accessToken)xhr.setRequestHeader("Authorization","Bearer "+accessToken)
+   xhr.upload.onprogress=event=>{
+     if(event.lengthComputable)onProgress(Math.round(event.loaded/event.total*100))
+   }
+   xhr.onload=()=>resolve(new Response(xhr.responseText,{status:xhr.status}))
+   xhr.onerror=()=>reject(new Error("Upload interrupted. Check your connection."))
+   xhr.onabort=()=>reject(new DOMException("Upload cancelled","AbortError"))
+   xhr.onloadend=()=>signal?.removeEventListener("abort",abort)
+   if(signal?.aborted)return reject(new DOMException("Upload cancelled","AbortError"))
+   signal?.addEventListener("abort",abort,{once:true})
+   xhr.send(form)
+ })
+}
+async function authenticatedResponse(path:string,init:RequestInit={},progress?:(percent:number)=>void){
+ const request=()=>progress && init.body instanceof FormData ? transfer(path,init.body,progress,init.signal??undefined) : send(path,init);
  const session=generation,tokenBefore=accessToken;
- let response=await send(path,init);
+ let response=await request();
  if(response.status===401&&session===generation&&tokenBefore){
  // Concurrent callers share a session check and retry with the current access token.
- if((accessToken!==tokenBefore&&accessToken)||await renew())response=await send(path,init);
+ if((accessToken!==tokenBefore&&accessToken)||await renew())response=await request();
  }
  if(session!==generation)throw new DOMException("Session changed","AbortError");
  if(response.status===401){
@@ -79,7 +100,7 @@ export const api={
  if(idempotencyKey)headers["Idempotency-Key"]=idempotencyKey;
  return (await authenticatedResponse(path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)})).json();
  },
- async upload(file:File){const data=new FormData();data.append("file",file);return (await authenticatedResponse("/media",{method:"POST",body:data})).json() as Promise<Envelope<RecordData>>;},
+ async upload(file:File,progress?:(percent:number)=>void,signal?:AbortSignal){const data=new FormData();data.append("file",file);return (await authenticatedResponse("/media",{method:"POST",body:data,signal},progress)).json() as Promise<Envelope<RecordData>>;},
  async blob(path:string,signal?:AbortSignal){return (await authenticatedResponse(path,{signal})).blob();},
  async download(path:string,filename:string){const blob=await this.blob(path);const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download=filename;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},
  async health(){try{const url=configured?configured.replace(/\/api\/v1$/,"")+"/health/ready":"/health/ready";const response=await fetch(url,{signal:AbortSignal.timeout(4000)});return response.ok;}catch{return false;}},

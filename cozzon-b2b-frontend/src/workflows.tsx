@@ -11,7 +11,7 @@ import {
   LockKeyhole,
   RefreshCcw,
 } from 'lucide-react'
-import { api, signIn, base, label, type Entry, type Row } from './data'
+import { api, downloadBill, signIn, base, label, type Entry, type Row } from './data'
 import { quote, currency, colour, size, summary } from './pricing'
 
 function useAction() {
@@ -183,9 +183,9 @@ async function pay(order: Row, advance: boolean, refresh: () => void) {
   const data = await api('/payments/orders', { orderId: order.id, advance }, 'POST', key)
   return openGateway(data, refresh)
 }
-async function openGateway(data: Row, refresh: () => void) {
+async function openGateway(data: Row, refresh: (id?: string) => void) {
   if (data.orderId) {
-    refresh()
+    refresh(data.orderId)
     return
   }
   if (!data.providerOrder) throw Error('Payment setup is incomplete. Please retry.')
@@ -196,7 +196,7 @@ async function openGateway(data: Row, refresh: () => void) {
       )
     ) {
       await api('/payments/development/capture', { paymentId: data.id })
-      refresh()
+      refresh((await api('/checkout/' + data.id + '/close', {})).orderId)
     }
     return
   }
@@ -238,7 +238,7 @@ async function openGateway(data: Row, refresh: () => void) {
               signature: r.razorpay_signature,
             })
             if (verified.status !== 'CAPTURED') throw Error("Payment hasn't been verified.")
-            refresh()
+            refresh(verified.orderId)
             ok()
           } catch (e) {
             bad(e)
@@ -271,7 +271,7 @@ function Breakdown({ o }: any) {
     </div>
   )
 }
-export function Checkout({ entries, settings, done, sample }: any) {
+export function Checkout({ call, entries, settings, done, sample }: any) {
   const [addresses, set] = useState<Row[]>([]),
     [selected, pick] = useState(''),
     [form, edit] = useState(false),
@@ -338,8 +338,10 @@ export function Checkout({ entries, settings, done, sample }: any) {
     )
 
     let verified = false
+    let orderId: string | undefined
     try {
-      await openGateway(result, () => {
+      await openGateway(result, (id) => {
+        orderId = id
         verified = true
       })
     } catch (error) {
@@ -353,12 +355,12 @@ export function Checkout({ entries, settings, done, sample }: any) {
       )
     }
     if (verified) {
-      done()
+      done(orderId)
       return
     }
     const closed = await api('/checkout/' + result.id + '/close', {})
     if (closed.orderId) {
-      done()
+      done(closed.orderId)
       return
     }
     key.current = crypto.randomUUID()
@@ -461,7 +463,7 @@ export function Checkout({ entries, settings, done, sample }: any) {
                   Pay now <ArrowRight />
                 </button>
               ) : (
-                <p>Online payment is unavailable. Please call us to order.</p>
+                <><p>Online payment is unavailable. Request a call to place this order.</p>{call}</>
               )}
             </>
           )}
@@ -471,21 +473,46 @@ export function Checkout({ entries, settings, done, sample }: any) {
     </>
   )
 }
-export function OrderHistory({ config, reorder }: any) {
+export function OrderHistory({ config, reorder, initialId }: any) {
   const [orders, list] = useState<Row[]>([]),
     [detail, view] = useState<Row>(),
     [page, go] = useState(1)
   const { busy, warning, run } = useAction()
-  const get = (id: string) => run(async () => view(await api('/orders/' + id)))
+  const get = (id: string) => run(async () => {
+    const order = await api('/orders/' + id)
+    view(order)
+  })
   const reload = () =>
     run(async () => {
       list(await api('/orders?limit=20&page=' + page))
       view(undefined)
     })
   useEffect(() => {
-    void reload()
+    if (initialId && page === 1 && !orders.length) void get(initialId)
+    else void reload()
   }, [page])
   const o = detail
+  useEffect(() => {
+    if (!o || !o.paid || o.invoices.some((d: Row) => d.type === 'TAX_INVOICE')) return
+    if (o.paymentStatus !== 'PAID' && o.invoices.some((d: Row) => d.type === 'PAYMENT_RECEIPT')) return
+    let active = true
+    let attempts = 0
+    const refresh = async () => {
+      try {
+        const latest = await api('/orders/' + o.id)
+        if (active && latest.invoices.length !== o.invoices.length) view(latest)
+      } catch {
+        // The manual refresh remains available if the worker is still preparing the file.
+      }
+      if (active && ++attempts < 5) timer = setTimeout(refresh, 3000)
+    }
+    let timer = setTimeout(refresh, 1800)
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [o])
+
   if (!o)
     return (
       <>
@@ -530,6 +557,29 @@ export function OrderHistory({ config, reorder }: any) {
         ← All orders
       </button>
       <h3>{o.number}</h3>
+      <section className="buyerBills" aria-label="Order documents">
+        {!o.invoices.some((d: Row) => d.type === 'TAX_INVOICE') &&
+          !['CANCELLED','RECONCILIATION'].includes(o.status) && (
+          <>
+            <button className="primary full" disabled={busy} onClick={() =>
+              run(() => downloadBill('/orders/' + o.id + '/bill/download', 'invoice-' + o.number))}>
+              <FileDown size={18}/> Download pro forma invoice
+            </button>
+            <small>Your tax invoice will appear here once issued.</small>
+          </>
+        )}
+        {o.invoices.map((doc: Row) => (
+          <button className={doc.type === 'TAX_INVOICE' ? 'primary full' : 'outline full'}
+            key={doc.id} disabled={busy}
+            onClick={() => run(() => downloadBill('/invoices/' + doc.id + '/download', doc.number))}>
+            <FileDown size={18}/> Download {doc.type === 'TAX_INVOICE' ? 'invoice' : label(doc.type).toLowerCase()}
+            <span>{doc.number}</span>
+          </button>
+        ))}
+        <button className="link" disabled={busy} onClick={() => get(o.id)}>
+          <RefreshCcw size={14}/> Refresh documents
+        </button>
+      </section>
       <p>
         {label(o.status)} · {label(o.fulfilmentStatus)} · {label(o.productionStatus)}
       </p>
